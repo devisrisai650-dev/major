@@ -1,0 +1,118 @@
+"""Simulation-only training and held-out evaluation for FLOOD-RISE."""
+import argparse
+from collections import Counter
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from distributional_agent import DistributionalAgent
+from flood_rise_environment import FloodRiseEnvironment
+
+PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+MODES = ("OMA", "NOMA", "RSMA", "WAIT")
+
+
+def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
+    state = env.reset(priority)
+    mask = env.mask()
+    total = delivered = secondary = 0
+    modes = Counter()
+    losses = []
+    covered_before = env.calibrator.covered
+    count_before = env.calibrator.count
+    done = False
+    while not done:
+        action = agent.act(state, mask, env.urgency, epsilon)
+        next_state, reward, done, info = env.step(action)
+        next_mask = env.mask()
+        if train:
+            agent.remember(state, action, reward, next_state, done,
+                           next_mask, env.urgency)
+            loss = agent.train_step(batch_size)
+            if loss is not None:
+                losses.append(loss)
+        total += reward
+        delivered += int(info["delivered"])
+        secondary += int(info["secondary_delivered"])
+        modes[info["mode"]] += 1
+        state, mask = next_state, next_mask
+    steps = sum(modes.values())
+    count = env.calibrator.count - count_before
+    return dict(priority=priority, steps=steps, reward=total,
+                delivery=delivered/steps, secondary_delivery=secondary/steps,
+                coverage=(env.calibrator.covered-covered_before)/count if count else None,
+                loss=float(np.mean(losses)) if losses else None,
+                **{mode.lower(): modes[mode] for mode in MODES})
+
+
+def write_csv(path, rows):
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def run(args):
+    if min(args.episodes, args.eval_episodes, args.steps, args.batch_size,
+           args.quantiles) < 1 or args.seed < 0 or args.eval_seed < 0:
+        raise ValueError("Positive sizes and nonnegative seeds required")
+    if args.seed == args.eval_seed:
+        raise ValueError("Training and evaluation seeds must differ")
+    torch.set_num_threads(args.threads)
+    output = Path(args.output)
+    output.mkdir(parents=True, exist_ok=False)
+    context = {"rain_mm": args.rain_mm}
+    env = FloodRiseEnvironment(seed=args.seed, max_steps=args.steps,
+                               channel_context=context)
+    state = env.reset("HIGH")
+    agent = DistributionalAgent(len(state), env.n_actions,
+                                quantiles=args.quantiles, seed=args.seed)
+    rows = []
+    for i in range(args.episodes):
+        epsilon = max(0.05, 1.0 - 0.95*i/max(1, args.episodes-1))
+        row = episode(env, agent, PRIORITIES[i % 4], epsilon, True, args.batch_size)
+        rows.append(dict(episode=i+1, epsilon=epsilon, **row))
+        if (i+1) % 10 == 0 or i+1 == args.episodes:
+            print(f"Episode {i+1}: reward={row['reward']:.2f}, delivery={row['delivery']:.3f}")
+    write_csv(output/"training.csv", rows)
+    torch.save({"model":agent.online.state_dict(), "target":agent.target.state_dict(),
+                "optimizer":agent.optimizer.state_dict(), "updates":agent.updates,
+                "state_dim":len(state), "actions":env.n_actions,
+                "quantiles":args.quantiles}, output/"model.pt")
+    # Fresh simulator and calibration state; online calibration continues,
+    # but network weights and replay memory are not updated during evaluation.
+    evaluation = FloodRiseEnvironment(seed=args.eval_seed, max_steps=args.steps,
+                                      channel_context=context)
+    heldout = [dict(episode=i+1, **episode(evaluation, agent, PRIORITIES[i % 4]))
+               for i in range(args.eval_episodes)]
+    write_csv(output/"evaluation.csv", heldout)
+    summary = {"simulation_only":True, "config":vars(args),
+               "training_updates":agent.updates,
+               "evaluation_delivery":float(np.mean([r["delivery"] for r in heldout])),
+               "evaluation_coverage":float(np.mean([r["coverage"] for r in heldout])),
+               "evaluation_mode_counts":{m:sum(r[m.lower()] for r in heldout) for m in MODES}}
+    (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
+    print(json.dumps(summary,indent=2))
+    return summary
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--episodes",type=int,default=200)
+    p.add_argument("--eval-episodes",type=int,default=40)
+    p.add_argument("--steps",type=int,default=40)
+    p.add_argument("--batch-size",type=int,default=64)
+    p.add_argument("--quantiles",type=int,default=51)
+    p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--eval-seed",type=int,default=10042)
+    p.add_argument("--rain-mm",type=float,default=10.0)
+    p.add_argument("--threads",type=int,default=1)
+    p.add_argument("--output",default="outputs/flood_rise_run")
+    run(p.parse_args())
+
+
+if __name__ == "__main__":
+    main()
