@@ -84,6 +84,9 @@ def main():
     p.add_argument("--horizon-minutes",type=int,default=60)
     p.add_argument("--methods",nargs="+",choices=METHODS,default=list(METHODS))
     a=p.parse_args()
+    out=Path(a.output)
+    if out.exists():
+        p.error(f"Output file already exists: {out}")
     rows=load_csv(a.input)
     if not rows:
         raise ValueError("Empty dataset")
@@ -92,7 +95,6 @@ def main():
         report.extend(dict(r,missing_fraction=missing) for r in benchmark(rows,missing,a.seed,a.horizon_minutes,a.methods))
     if not report:
         raise ValueError("No eligible series: need at least 30 unique timestamps")
-    out=Path(a.output)
     with out.open("x",encoding="utf-8") as f:
         json.dump(dict(simulation_only=True,config=vars(a),results=report),f,indent=2,allow_nan=False)
     print("Saved",out)
