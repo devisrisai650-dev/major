@@ -8,10 +8,15 @@ from pathlib import Path
 import random
 from historical_freshness import load_csv
 from freshness_forecaster import FreshnessForecaster
+from fade_forecaster import FADE
 
-def benchmark(rows, missing=.25, seed=42, horizon_minutes=60):
+METHODS = ("persistence", "linear", "damped", "fade")
+
+def benchmark(rows, missing=.25, seed=42, horizon_minutes=60, methods=METHODS):
     if not 0<=missing<=1 or horizon_minutes<=0:
         raise ValueError("Invalid experiment configuration")
+    if not methods or any(m not in METHODS for m in methods):
+        raise ValueError("Invalid forecasting methods")
     groups=defaultdict(list)
     for r in rows:
         groups[(r.source,r.variable,r.unit)].append(r)
@@ -25,9 +30,9 @@ def benchmark(rows, missing=.25, seed=42, horizon_minutes=60):
         retained_set=set(retained)
         split=series[int(.6*len(series))].observed_at
         test=series[int(.8*len(series))].observed_at
-        for method in ("persistence","linear","damped"):
+        for method in methods:
             print(f"Missing={missing:.0%} | {key[0]} | {key[1]} | {method} | {len(series):,} observations",flush=True)
-            f=FreshnessForecaster(method)
+            f=FADE() if method=="fade" else FreshnessForecaster(method)
             idx=0
             pending=[]
             errors=[]; widths=[]; covered=0; unbounded=0; unavailable=0; targets=0
@@ -77,13 +82,14 @@ def main():
     p.add_argument("--output",required=True)
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--horizon-minutes",type=int,default=60)
+    p.add_argument("--methods",nargs="+",choices=METHODS,default=list(METHODS))
     a=p.parse_args()
     rows=load_csv(a.input)
     if not rows:
         raise ValueError("Empty dataset")
     report=[]
     for missing in (0,.1,.25,.5,.75):
-        report.extend(dict(r,missing_fraction=missing) for r in benchmark(rows,missing,a.seed,a.horizon_minutes))
+        report.extend(dict(r,missing_fraction=missing) for r in benchmark(rows,missing,a.seed,a.horizon_minutes,a.methods))
     if not report:
         raise ValueError("No eligible series: need at least 30 unique timestamps")
     out=Path(a.output)
