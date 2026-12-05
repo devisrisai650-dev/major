@@ -22,9 +22,11 @@ def benchmark(rows, missing=.25, seed=42, horizon_minutes=60):
             continue
         rng=random.Random(seed)
         retained=sorted([r for r in series if rng.random()>=missing],key=lambda r:r.available_at)
+        retained_set=set(retained)
         split=series[int(.6*len(series))].observed_at
         test=series[int(.8*len(series))].observed_at
         for method in ("persistence","linear","damped"):
+            print(f"Missing={missing:.0%} | {key[0]} | {key[1]} | {method} | {len(series):,} observations",flush=True)
             f=FreshnessForecaster(method)
             idx=0
             pending=[]
@@ -56,9 +58,10 @@ def benchmark(rows, missing=.25, seed=42, horizon_minutes=60):
                         else:
                             unbounded+=1
                 # Calibration feedback uses only retained observations.
-                if e is not None and r in retained:
+                if e is not None and r in retained_set:
                     pending.append((e,r))
             n=len(errors)
+            print(f"Completed: {n:,} test predictions",flush=True)
             results.append(dict(source=key[0],variable=key[1],unit=key[2],method=method,
                 targets=targets,predictions=n,unavailable=unavailable,
                 mae=sum(map(abs,errors))/n if n else None,
