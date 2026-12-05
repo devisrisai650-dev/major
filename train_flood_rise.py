@@ -10,6 +10,7 @@ import torch
 
 from distributional_agent import DistributionalAgent
 from flood_rise_environment import FloodRiseEnvironment
+from queued_flood_rise import QueuedFloodRise
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MODES = ("OMA", "NOMA", "RSMA", "WAIT")
@@ -23,6 +24,7 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
     losses = []
     covered_before = env.calibrator.covered
     count_before = env.calibrator.count
+    aoi = []
     done = False
     while not done:
         action = agent.act(state, mask, env.urgency, epsilon)
@@ -38,14 +40,19 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
         delivered += int(info["delivered"])
         secondary += int(info["secondary_delivered"])
         modes[info["mode"]] += 1
+        if info.get("mean_aoi_slots") is not None:
+            aoi.append(info["mean_aoi_slots"])
         state, mask = next_state, next_mask
     steps = sum(modes.values())
     count = env.calibrator.count - count_before
+    queue_metrics = ({**env.scheduler.metrics(),
+                      "mean_aoi_slots": float(np.mean(aoi)) if aoi else None}
+                     if isinstance(env, QueuedFloodRise) else {})
     return dict(priority=priority, steps=steps, reward=total,
                 delivery=delivered/steps, secondary_delivery=secondary/steps,
                 coverage=(env.calibrator.covered-covered_before)/count if count else None,
                 loss=float(np.mean(losses)) if losses else None,
-                **{mode.lower(): modes[mode] for mode in MODES})
+                **{mode.lower(): modes[mode] for mode in MODES}, **queue_metrics)
 
 
 def write_csv(path, rows):
@@ -65,8 +72,9 @@ def run(args):
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
     context = {"rain_mm": args.rain_mm}
-    env = FloodRiseEnvironment(seed=args.seed, max_steps=args.steps,
-                               channel_context=context)
+    factory = QueuedFloodRise if args.queued else FloodRiseEnvironment
+    extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if args.queued else {}
+    env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **extra)
     state = env.reset("HIGH")
     agent = DistributionalAgent(len(state), env.n_actions,
                                 quantiles=args.quantiles, seed=args.seed)
@@ -84,8 +92,8 @@ def run(args):
                 "quantiles":args.quantiles}, output/"model.pt")
     # Fresh simulator and calibration state; online calibration continues,
     # but network weights and replay memory are not updated during evaluation.
-    evaluation = FloodRiseEnvironment(seed=args.eval_seed, max_steps=args.steps,
-                                      channel_context=context)
+    evaluation = factory(seed=args.eval_seed, max_steps=args.steps,
+                         channel_context=context, **extra)
     heldout = [dict(episode=i+1, **episode(evaluation, agent, PRIORITIES[i % 4]))
                for i in range(args.eval_episodes)]
     write_csv(output/"evaluation.csv", heldout)
@@ -94,6 +102,11 @@ def run(args):
                "evaluation_delivery":float(np.mean([r["delivery"] for r in heldout])),
                "evaluation_coverage":float(np.mean([r["coverage"] for r in heldout])),
                "evaluation_mode_counts":{m:sum(r[m.lower()] for r in heldout) for m in MODES}}
+    if args.queued:
+        totals = {k:sum(r[k] for r in heldout) for k in ("arrivals","delivered","expired","dropped","pending")}
+        summary["queue_totals"] = totals
+        summary["packet_delivery_ratio"] = totals["delivered"]/max(1,totals["arrivals"])
+        summary["deadline_expiration_ratio"] = totals["expired"]/max(1,totals["arrivals"])
     (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
     return summary
@@ -110,6 +123,9 @@ def main():
     p.add_argument("--eval-seed",type=int,default=10042)
     p.add_argument("--rain-mm",type=float,default=10.0)
     p.add_argument("--threads",type=int,default=1)
+    p.add_argument("--queued",action="store_true")
+    p.add_argument("--arrival-rate",type=float,default=1.2)
+    p.add_argument("--coefficients",type=float,nargs=3,default=[.4,.3,.3])
     p.add_argument("--output",default="outputs/flood_rise_run")
     run(p.parse_args())
 
