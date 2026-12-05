@@ -108,7 +108,7 @@ elif page=="Peer communication lab":
     st.dataframe(pd.DataFrame(run["events"]),use_container_width=True)
     st.caption("Per-hop synthetic decoding probabilities, correlated outages and abstract slot/energy costs. No physical radio or emergency-service guarantee.")
 else:
-    d=json_input("Upload RL summary.json",["outputs/flood_rise_v2/summary.json","outputs/flood_rise_v1/summary.json"])
+    d=json_input("Upload RL summary.json",["outputs/historical_v1/summary.json","outputs/historical_smoke/summary.json","outputs/flood_rise_v2/summary.json","outputs/flood_rise_v1/summary.json"])
     if d:
         st.json(d)
         if "evaluation_mode_counts" in d:
