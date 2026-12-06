@@ -114,7 +114,9 @@ def admin_alert_status(admin:dict[str,Any]=Depends(require_admin))->dict[str,Any
       "verified_alert_recipients":len(recipients),
       "official_thresholds_verified":_thresholds_verified(),
       "automatic_real_alerts_possible":False,
-      "reason":"Real alert emails remain disabled until verified official thresholds and fresh authoritative QC gauge evidence produce a complete WARNING/FLOOD/EMERGENCY assessment.",
+      "nws_forwarding_enabled":os.getenv("FLOODAI_NWS_ALERT_ENABLED","false").lower()=="true" and bool(os.getenv("FLOODAI_NWS_ALERT_RECIPIENT","").strip()),
+      "nws_forwarding_scope":"Victoria gauge point, TX; one explicitly configured recipient; official NWS warnings only.",
+      "reason":"Locally generated warnings remain disabled. Independent official NWS warning forwarding is available through the opt-in live monitor.",
       "monitor_last_run":monitor_state(),
     }
     audit("admin_view_alert_status",actor=admin)
