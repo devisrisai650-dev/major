@@ -34,7 +34,7 @@ def parse_time(value):
 def interpret_alerts(payload, now):
     if not isinstance(payload,dict) or not isinstance(payload.get("features"),list):
         raise ValueError("Invalid NWS feature collection")
-    if payload.get("pagination",{}).get("next"):
+    if (payload.get("pagination") or {}).get("next"):
         raise ValueError("Incomplete alert collection")
     alerts = {}
     for feature in payload["features"]:
