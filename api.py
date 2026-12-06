@@ -28,6 +28,7 @@ from services.json_safe import to_json_safe
 from services.auth_api import router as auth_router
 from services.auth_service import get_user_from_request, init_db, require_user
 from services.alert_monitor import start_alert_monitor, stop_alert_monitor
+from services.live_warnings import router as warning_router, start_warning_monitor, stop_warning_monitor
 from services.communication_reliability import router as communication_router
 from services.direct_messages import router as direct_messages_router
 from services.scenario_api import router as scenario_router
@@ -40,6 +41,7 @@ from services.scenario_api import (
 )
 
 _alert_monitor_task = None
+_warning_monitor_task = None
 
 def _flood_dashboard(analysis, water, weather, discharge):
     assessment = analysis["flood_assessment"]
@@ -175,15 +177,20 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(communication_router)
 app.include_router(direct_messages_router)
+from services.live_gauge import router as live_gauge_router
+app.include_router(live_gauge_router)
+app.include_router(warning_router)
 
 @app.on_event("startup")
 async def initialize_auth_database():
-    global _alert_monitor_task
+    global _alert_monitor_task, _warning_monitor_task
     init_db()
     _alert_monitor_task = start_alert_monitor()
+    _warning_monitor_task = start_warning_monitor()
 
 @app.on_event("shutdown")
 async def shutdown_alert_monitor():
+    await stop_warning_monitor(_warning_monitor_task)
     await stop_alert_monitor(_alert_monitor_task)
 
 app.add_middleware(
@@ -244,7 +251,7 @@ def _dashboard_response(request: Request):
         return RedirectResponse("/login", status_code=303)
     if user["role"] == "admin":
         return RedirectResponse("/admin", status_code=303)
-    return FileResponse(Path(__file__).resolve().parent / "web" / "index.html")
+    return FileResponse(Path(__file__).resolve().parent / "web" / "live.html")
 
 
 @app.get("/", include_in_schema=False)

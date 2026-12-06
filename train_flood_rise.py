@@ -11,6 +11,8 @@ import torch
 from distributional_agent import DistributionalAgent
 from flood_rise_environment import FloodRiseEnvironment
 from queued_flood_rise import QueuedFloodRise
+from historical_queued_rise import HistoricalQueuedRise, split_history
+from historical_freshness import load_csv
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MODES = ("OMA", "NOMA", "RSMA", "WAIT")
@@ -25,6 +27,7 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
     covered_before = env.calibrator.covered
     count_before = env.calibrator.count
     aoi = []
+    receiver_coverage = []
     done = False
     while not done:
         action = agent.act(state, mask, env.urgency, epsilon)
@@ -42,12 +45,16 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
         modes[info["mode"]] += 1
         if info.get("mean_aoi_slots") is not None:
             aoi.append(info["mean_aoi_slots"])
+        if "receiver_series_fraction" in info:
+            receiver_coverage.append(info["receiver_series_fraction"])
         state, mask = next_state, next_mask
     steps = sum(modes.values())
     count = env.calibrator.count - count_before
     queue_metrics = ({**env.scheduler.metrics(),
                       "mean_aoi_slots": float(np.mean(aoi)) if aoi else None}
                      if isinstance(env, QueuedFloodRise) else {})
+    if receiver_coverage:
+        queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
                 delivery=delivered/steps, secondary_delivery=secondary/steps,
                 coverage=(env.calibrator.covered-covered_before)/count if count else None,
@@ -72,9 +79,16 @@ def run(args):
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
     context = {"rain_mm": args.rain_mm}
-    factory = QueuedFloodRise if args.queued else FloodRiseEnvironment
-    extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if args.queued else {}
-    env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **extra)
+    historical = bool(args.historical_csv)
+    queued = args.queued or historical
+    factory = HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment
+    extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if queued else {}
+    train_extra, eval_extra = dict(extra), dict(extra)
+    if historical:
+        train_rows, test_rows, scales, cutoff = split_history(load_csv(args.historical_csv))
+        train_extra.update(rows=train_rows,value_scales=scales,slot_minutes=args.slot_minutes)
+        eval_extra.update(rows=test_rows,value_scales=scales,slot_minutes=args.slot_minutes)
+    env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **train_extra)
     state = env.reset("HIGH")
     agent = DistributionalAgent(len(state), env.n_actions,
                                 quantiles=args.quantiles, seed=args.seed)
@@ -93,7 +107,7 @@ def run(args):
     # Fresh simulator and calibration state; online calibration continues,
     # but network weights and replay memory are not updated during evaluation.
     evaluation = factory(seed=args.eval_seed, max_steps=args.steps,
-                         channel_context=context, **extra)
+                         channel_context=context, **eval_extra)
     heldout = [dict(episode=i+1, **episode(evaluation, agent, PRIORITIES[i % 4]))
                for i in range(args.eval_episodes)]
     write_csv(output/"evaluation.csv", heldout)
@@ -102,7 +116,12 @@ def run(args):
                "evaluation_delivery":float(np.mean([r["delivery"] for r in heldout])),
                "evaluation_coverage":float(np.mean([r["coverage"] for r in heldout])),
                "evaluation_mode_counts":{m:sum(r[m.lower()] for r in heldout) for m in MODES}}
-    if args.queued:
+    if historical:
+        summary["historical_cutoff"] = cutoff.isoformat()
+        summary["historical_train_rows"] = len(train_rows)
+        summary["historical_test_rows"] = len(test_rows)
+        summary["receiver_series_fraction"] = float(np.mean([r["mean_receiver_series_fraction"] for r in heldout]))
+    if queued:
         totals = {k:sum(r[k] for r in heldout) for k in ("arrivals","delivered","expired","dropped","pending")}
         summary["queue_totals"] = totals
         summary["packet_delivery_ratio"] = totals["delivered"]/max(1,totals["arrivals"])
@@ -124,6 +143,8 @@ def main():
     p.add_argument("--rain-mm",type=float,default=10.0)
     p.add_argument("--threads",type=int,default=1)
     p.add_argument("--queued",action="store_true")
+    p.add_argument("--historical-csv",help="Historical replay CSV; enables measured packet arrivals")
+    p.add_argument("--slot-minutes",type=int,default=15)
     p.add_argument("--arrival-rate",type=float,default=1.2)
     p.add_argument("--coefficients",type=float,nargs=3,default=[.4,.3,.3])
     p.add_argument("--output",default="outputs/flood_rise_run")

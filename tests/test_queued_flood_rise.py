@@ -22,7 +22,8 @@ def test_queue_accounting():
         assert next_state.shape == state.shape
         assert np.isfinite(next_state).all()
         assert info["arrivals"] == sum(info[k] for k in
-            ("delivered","expired","dropped","pending"))
+            ("queue_delivered","expired","dropped","pending"))
+        assert info["delivered"] is False
         assert done == (i == 19)
     assert info["expired"] > 0
 
@@ -36,3 +37,15 @@ def test_queued_training():
     assert np.isfinite(result["loss"])
     assert result["arrivals"] == sum(result[k] for k in
         ("delivered","expired","dropped","pending"))
+
+
+def test_wait_after_prior_delivery_not_counted_as_delivery():
+    env = QueuedFloodRise(seed=4,max_steps=3,arrival_rate=0)
+    env.reset()
+    # Isolate the cumulative counter from instantaneous delivery accounting.
+    env.scheduler.delivered = 1
+    env.scheduler.arrivals = 1
+    _, _, _, info = env.step(env.wait)
+    assert info["queue_delivered"] == 1
+    assert info["delivered"] is False
+    assert info["packet_delivered"] is False
