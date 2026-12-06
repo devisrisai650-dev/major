@@ -175,6 +175,8 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(communication_router)
 app.include_router(direct_messages_router)
+from services.live_gauge import router as live_gauge_router
+app.include_router(live_gauge_router)
 
 @app.on_event("startup")
 async def initialize_auth_database():
@@ -244,7 +246,7 @@ def _dashboard_response(request: Request):
         return RedirectResponse("/login", status_code=303)
     if user["role"] == "admin":
         return RedirectResponse("/admin", status_code=303)
-    return FileResponse(Path(__file__).resolve().parent / "web" / "index.html")
+    return FileResponse(Path(__file__).resolve().parent / "web" / "live.html")
 
 
 @app.get("/", include_in_schema=False)
