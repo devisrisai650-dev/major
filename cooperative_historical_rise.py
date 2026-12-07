@@ -45,6 +45,10 @@ class CooperativeHistoricalRise(EnergyHistoricalRise):
     def mask(self):
         mask=super().mask()
         p=self.packet
+        if self.outage==1. and self.recovery==0.:
+            mask[:]=False
+            mask[self.wait]=True
+            return mask
         if not self.relay_enabled or p is None:
             return mask
         buffered=p.packet_id in self.buffer
