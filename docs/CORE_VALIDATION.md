@@ -1,30 +1,78 @@
 # FLOOD-RISE core validation
 
-The main branch is unchanged. The energy-constrained historical environment is on flood-rise-v2. No frontend changes are required.
+The core remains on flood-rise-v2. Main and frontend are unchanged. Use the
+project virtual environment and a fresh output directory or filename.
 
-## Tests
+## Regression
 
-    python -m pytest tests/test_historical_queued_rise.py tests/test_energy_historical_rise.py tests/test_receiver_uncertainty.py -v
     python -m pytest -q
 
-## Smoke test (use a fresh output directory)
+Focused tests:
 
-    python train_flood_rise.py --historical-csv datasets/reference/observations.csv --energy-budget 40 --episodes 4 --eval-episodes 4 --steps 20 --quantiles 7 --batch-size 16 --output outputs/core_smoke_v1
+    python -m pytest tests/test_historical_queued_rise.py tests/test_energy_historical_rise.py tests/test_receiver_uncertainty.py tests/test_cooperative_historical_rise.py tests/test_vectorized_access.py tests/test_external_history.py tests/test_usgs_continuous.py -v
 
-## Paired benchmark
+## Quick integrated training
 
-    python benchmark_energy_rise.py --input datasets/reference/observations.csv --scenarios normal severe extreme --seeds 1 --train-episodes 4 --eval-episodes 4 --steps 20 --quantiles 7 --batch-size 16 --output core_benchmark_smoke.json
+    python train_flood_rise.py --historical-csv datasets/reference/observations.csv --energy-budget 40 --cooperative --episodes 4 --eval-episodes 4 --steps 20 --quantiles 7 --batch-size 16 --output outputs/core_cooperative_smoke
 
-For research-grade evaluation, freeze the configuration on development data and run independently held-out periods and stations. Use at least 10 independent paired seeds; this can take substantial compute. The default 3-seed benchmark is exploratory. Keep all JSON results and config files. The 80/20 availability-time split is not a new independent test if that same dataset has already been examined in prior experiments.
+## Quick comparison
 
-## Interpretation
+    python benchmark_energy_rise.py --input datasets/reference/observations.csv --scenarios normal severe extreme partition --seeds 1 --train-episodes 4 --eval-episodes 4 --steps 20 --quantiles 7 --batch-size 16 --output core_benchmark_v3_smoke.json
 
-- Hard per-episode budget on normalized incremental communication energy (not joules). WAIT has no incremental communication cost; standby energy is excluded.
-- Full-packet historical observation arrivals use assumed availability delays. Wireless channel and access rates are simulated.
-- The energy-enabled run fits empirical age-bucketed persistence residual intervals on development observations only. Receiver estimates require knowledge available at the target time. Unavailable intervals receive no uncertainty bonus. Finite interval coverage is reported only for delivered observations with eligible causal estimates; this selected subset is not population coverage. Current-value innovation is used when a causal forecast is unavailable. The no-uncertainty greedy ablation changes scheduling weights only.
-- Fixed and greedy policies share the same receiver scheduler as the learned policies. FIFO and AoI greedy ablations change only scheduler score. Mean QR-DQN disables the urgency-dependent lower-tail criterion; it still uses the same state, mask and reward.
-- Paired bootstrap intervals are seed-cluster intervals. Small seed counts cannot support strong statistical claims. The benchmark does not yet include standalone DQN or matched tabular Q.
-- Cooperative message-level stress testing remains a separate abstraction; do not present it as part of the physical-layer resource optimizer.
-- No emergency-grade reliability, field energy savings or algorithmic superiority is established without independent evidence.
+The comparison includes fixed, greedy, FIFO-greedy, AoI-greedy, no-uncertainty
+greedy, tabular Q, Double DQN, mean-return QR-DQN, no-relay FLOOD-RISE,
+and full FLOOD-RISE. The single-seed smoke has no confidence interval.
+Do not claim superiority from this run.
 
-FLOOD-SHIELD remains separate. Frontend work is deferred until core evidence is validated.
+## Independent evaluation
+
+    python benchmark_energy_rise.py --input datasets/reference/observations.csv --test-input datasets/independent/observations.csv --seeds 10 --train-episodes 200 --eval-episodes 40 --steps 40 --quantiles 51 --batch-size 64 --energy-budget 40 --output core_final_independent.json
+
+Supply a real independent CSV in the same replay schema first. For shared
+series the evaluation observations must follow development observations.
+For unseen stations, the normalization scale transfers from matching
+development variable/unit only. No station-specific receiver interval is
+invented for an unseen station. Freeze hyperparameters before inspecting
+the final holdout. Ten seeds are a starting design, not a guarantee of
+statistical power. Large experiments can take substantial compute.
+
+## Continuous observations
+
+    python usgs_continuous.py --site USGS-08176500 --db usgs.sqlite --poll-seconds 60
+
+The collector validates station and source units, writes to SQLite, and
+continues after transient source failure. Latest-only polling does not
+backfill missed samples. Existing historical files need unit-provenance
+verification before use. The collector does not generate warnings or
+operate real radios.
+
+## Interpretation and remaining limits
+
+- The historical receiver utility, hard incremental energy budget,
+  adaptive access modes and two-hop relay actions share one RL environment.
+- A relay upload is not delivery; source and relay buffer state persists
+  through temporary outages within an episode, until delivery or deadline.
+  The relay buffer is not durable across process failure or episode reset.
+- The synthetic relay uses separate Markov links and per-slot decoding
+  outcomes, sharing scenario settings with the simulated RIS links.
+  It assumes perfect slot feedback and does not model actual radio ACK
+  loss, RF interference, hardware energy or emergency-grade reliability.
+- WAIT has no incremental communication cost. Standby energy is excluded.
+  All energy costs are assumptions, not joules or device measurements.
+- Empirical receiver intervals are fitted on development observations only.
+  Conditional or population-wide coverage is not guaranteed; measured
+  coverage is restricted to eligible delivered observations.
+- The direct action mask uses batched spectral efficiency calculations.
+  Numerical parity tests are included; speedup is not established.
+- The tabular baseline discretizes the observable state and does not
+  have the full neural state resolution. All policies share arrival,
+  channel and relay random traces per evaluation seed. The fixed policy
+  intentionally uses only its fixed direct action.
+- Historical replay arrivals use assumed availability times. Live
+  observations and official warnings remain separate from simulated
+  radio control. Real CSI and suitable hardware are prerequisites for
+  claiming operational radio optimization.
+- Independent experimental results, field calibration, security and
+  deployment validation, and prior-art novelty evidence remain necessary.
+
+FLOOD-SHIELD stays separate. No frontend work was included.
