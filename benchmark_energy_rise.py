@@ -63,6 +63,27 @@ def aggregate(rows):
                 "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))})
     return out
 
+def paired_intervals(rows, draws=2000):
+    """Bootstrap paired seed clusters, not individual messages or episodes."""
+    rng=np.random.default_rng(2026)
+    out=[]
+    for scenario in sorted({r["scenario"] for r in rows}):
+        group=[r for r in rows if r["scenario"]==scenario]
+        seeds=sorted({r["seed"] for r in group})
+        for baseline in sorted({r["policy"] for r in group}-{"flood_rise"}):
+            differences=[]
+            for seed in seeds:
+                def metric(policy):
+                    g=[r for r in group if r["seed"]==seed and r["policy"]==policy]
+                    return sum(r["useful_deliveries"] for r in g)/max(1,sum(r["arrivals"] for r in g))
+                differences.append(metric("flood_rise")-metric(baseline))
+            d=np.asarray(differences)
+            bounds=np.quantile(rng.choice(d,(draws,len(d)),replace=True).mean(axis=1),[.025,.975]) if len(d)>=2 else None
+            out.append(dict(scenario=scenario,baseline=baseline,seed_count=len(d),
+                useful_delivery_difference=float(d.mean()),
+                ci95=[float(x) for x in bounds] if bounds is not None else None))
+    return out
+
 def run(a):
     if min(a.seeds,a.train_episodes,a.eval_episodes,a.steps,a.quantiles,a.batch_size)<1:
         raise ValueError("Positive experiment sizes required")
@@ -96,7 +117,7 @@ def run(a):
                 print(f"{scenario}: seed={seed} policy={policy}",flush=True)
     result=dict(simulation_only=True,energy_units="normalized_incremental",
                 config=vars(a),historical_cutoff=cutoff.isoformat(),
-                summary=aggregate(rows),results=rows)
+                summary=aggregate(rows),paired_useful_delivery=paired_intervals(rows),results=rows)
     with output.open("x",encoding="utf-8") as f:
         json.dump(result,f,indent=2,allow_nan=False)
     return result
