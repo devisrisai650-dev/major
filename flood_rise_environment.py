@@ -1,7 +1,7 @@
 """Experimental FLOOD-RISE environment using existing channel dynamics."""
 import numpy as np
 
-from adaptive_access import AccessAction, evaluate
+from adaptive_access import AccessAction, evaluate, evaluate_many
 from adaptive_conformal import AdaptiveConformal
 from ris_environment import RISEnvironment, PRIORITY_WEIGHT
 
@@ -47,9 +47,8 @@ class FloodRiseEnvironment:
         if np.isfinite(radius):
             conservative = dict(self.obs)
             conservative["snr_db"] = self.obs["snr_db"]-radius
-            for i, action in enumerate(self.actions):
-                rate = evaluate(conservative,action)
-                mask[i] = bool(rate[0] >= self.required[0])
+            rates = evaluate_many(conservative,self.actions)
+            mask[:len(self.actions)] = rates[:,0] >= self.required[0]
         mask[self.wait] = True
         return mask
 
