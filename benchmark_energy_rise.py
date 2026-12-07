@@ -1,0 +1,118 @@
+"""Paired historical replay / synthetic radio comparison.
+All policies have the same energy budget, action costs, channel seeds and
+observation availability. Results are simulation evidence, not field validation.
+"""
+import argparse
+import json
+from pathlib import Path
+import numpy as np
+import torch
+from adaptive_access import evaluate
+from distributional_agent import DistributionalAgent
+from energy_historical_rise import EnergyHistoricalRise
+from historical_freshness import load_csv
+from historical_queued_rise import split_history
+from train_flood_rise import episode
+
+class Reference:
+    def __init__(self,env,kind):
+        self.env=env
+        self.kind=kind
+        self.fixed=next(i for i,a in enumerate(env.actions)
+                        if a.mode=="OMA" and a.channel==0 and a.ris==0 and a.split==.8)
+    def act(self,state,mask,urgency=0.,epsilon=0.):
+        if self.kind=="fixed":
+            return self.fixed if mask[self.fixed] else self.env.wait
+        obs=dict(self.env.obs)
+        radius=self.env.calibrator.radius() if self.env.conformal else 0.
+        obs["snr_db"]=obs["snr_db"]-radius
+        valid=[int(i) for i in np.flatnonzero(mask) if i!=self.env.wait]
+        if not valid:
+            return self.env.wait
+        # Minimize assumed energy first, then maximize conservative primary rate.
+        return max(valid,key=lambda i:(-self.env.action_cost(i),
+                      evaluate(obs,self.env.actions[i])[0],-i))
+
+class MeanQuantile(DistributionalAgent):
+    def act(self,state,mask,urgency=0.,epsilon=0.):
+        return super().act(state,mask,0.,epsilon)
+    def remember(self,state,action,reward,next_state,done,next_mask,next_urgency=0.):
+        return super().remember(state,action,reward,next_state,done,next_mask,0.)
+
+SCENARIOS={
+    "normal":{"rain_mm":0.,"node_outage_probability":0.,"node_recovery_probability":.5},
+    "severe":{"rain_mm":30.,"node_outage_probability":.25,"node_recovery_probability":.2},
+    "extreme":{"rain_mm":60.,"node_outage_probability":.55,"node_recovery_probability":.1},
+}
+
+def aggregate(rows):
+    out=[]
+    for scenario in sorted({r["scenario"] for r in rows}):
+        for policy in sorted({r["policy"] for r in rows}):
+            group=[r for r in rows if r["scenario"]==scenario and r["policy"]==policy]
+            if not group: continue
+            arrivals=sum(r["arrivals"] for r in group)
+            useful=sum(r["useful_deliveries"] for r in group)
+            energy=sum(r["energy_used"] for r in group)
+            out.append({"scenario":scenario,"policy":policy,"episodes":len(group),
+                "arrivals":arrivals,"packet_delivery_ratio":sum(r["delivered"] for r in group)/max(1,arrivals),
+                "useful_delivery_ratio":useful/max(1,arrivals),
+                "expiration_ratio":sum(r["expired"] for r in group)/max(1,arrivals),
+                "delivered_value":sum(r["delivered_value"] for r in group),
+                "energy_used":energy,"energy_per_useful_delivery":energy/useful if useful else None,
+                "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))})
+    return out
+
+def run(a):
+    if min(a.seeds,a.train_episodes,a.eval_episodes,a.steps,a.quantiles,a.batch_size)<1:
+        raise ValueError("Positive experiment sizes required")
+    torch.set_num_threads(1)
+    output=Path(a.output)
+    if output.exists(): raise FileExistsError(output)
+    train,test,scales,cutoff=split_history(load_csv(a.input))
+    rows=[]
+    for scenario in a.scenarios:
+        for seed in range(a.seeds):
+            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","qr_dqn","flood_rise"):
+                schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi"}.get(policy,"receiver")
+                def make(data,s):
+                    return EnergyHistoricalRise(data,scales,seed=s,max_steps=a.steps,
+                        channel_context=SCENARIOS[scenario],energy_budget=a.energy_budget,
+                        scheduler_policy=schedule,slot_minutes=a.slot_minutes)
+                if policy in ("qr_dqn","flood_rise"):
+                    env=make(train,seed)
+                    state=env.reset()
+                    cls=MeanQuantile if policy=="qr_dqn" else DistributionalAgent
+                    agent=cls(len(state),env.n_actions,quantiles=a.quantiles,seed=seed)
+                    for i in range(a.train_episodes):
+                        episode(env,agent,"HIGH",max(.05,1-.95*i/max(1,a.train_episodes-1)),
+                                True,a.batch_size)
+                evaluation=make(test,10000+seed)
+                if policy not in ("qr_dqn","flood_rise"):
+                    agent=Reference(evaluation,"fixed" if policy=="fixed" else "greedy")
+                for i in range(a.eval_episodes):
+                    row=episode(evaluation,agent,"HIGH")
+                    rows.append(dict(row,scenario=scenario,policy=policy,seed=seed,episode=i))
+                print(f"{scenario}: seed={seed} policy={policy}",flush=True)
+    result=dict(simulation_only=True,energy_units="normalized_incremental",
+                config=vars(a),historical_cutoff=cutoff.isoformat(),
+                summary=aggregate(rows),results=rows)
+    with output.open("x",encoding="utf-8") as f:
+        json.dump(result,f,indent=2,allow_nan=False)
+    return result
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--input",required=True)
+    p.add_argument("--output",default="energy_benchmark.json")
+    p.add_argument("--seeds",type=int,default=3)
+    p.add_argument("--train-episodes",type=int,default=100)
+    p.add_argument("--eval-episodes",type=int,default=20)
+    p.add_argument("--steps",type=int,default=40)
+    p.add_argument("--quantiles",type=int,default=21)
+    p.add_argument("--batch-size",type=int,default=64)
+    p.add_argument("--slot-minutes",type=int,default=15)
+    p.add_argument("--energy-budget",type=float,default=40.)
+    p.add_argument("--scenarios",nargs="+",choices=list(SCENARIOS),default=list(SCENARIOS))
+    run(p.parse_args())
+if __name__=="__main__":main()
