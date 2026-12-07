@@ -75,6 +75,9 @@ class HistoricalQueuedRise(QueuedFloodRise):
                min(1.,len(self.receiver)/max(1,len(self.keys)))]
         return np.concatenate([FloodRiseEnvironment.state(self),extra]).astype(np.float32)
 
+    def on_receiver_update(self,row,now):
+        """Hook for recording receiver knowledge at delivery before scheduling again."""
+
     def step(self,action):
         packet=self.packet
         expired=self.scheduler.expired
@@ -90,6 +93,7 @@ class HistoricalQueuedRise(QueuedFloodRise):
             if self.scheduler.complete(packet.packet_id,self.clock):
                 if old is None or row.observed_at>old.observed_at:
                     self.receiver[key]=row
+                    self.on_receiver_update(row,self.start+self.slot*self.clock)
             else:
                 delivered=False
         self.scheduler.expire(self.clock)
