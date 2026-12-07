@@ -15,9 +15,10 @@ from historical_queued_rise import HistoricalQueuedRise, split_history
 from historical_freshness import load_csv
 from energy_historical_rise import EnergyHistoricalRise
 from receiver_uncertainty import ReceiverUncertainty
+from cooperative_historical_rise import CooperativeHistoricalRise
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
-MODES = ("OMA", "NOMA", "RSMA", "WAIT")
+MODES = ("OMA", "NOMA", "RSMA", "WAIT", "RELAY_UPLOAD", "RELAY_FORWARD")
 
 
 def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
@@ -62,6 +63,9 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
                              energy_per_useful_delivery=used/env.useful_deliveries if env.useful_deliveries else None,
                              receiver_interval_evaluated=env.interval_evaluated,
                              receiver_interval_covered=env.interval_covered)
+    if isinstance(env, CooperativeHistoricalRise):
+        queue_metrics.update(relay_attempts=env.relay_attempts,relay_uploads=env.relay_uploads,
+                             relay_deliveries=env.relay_deliveries,relay_buffered=len(env.buffer))
     if receiver_coverage:
         queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
@@ -92,7 +96,9 @@ def run(args):
     queued = args.queued or historical
     if args.energy_budget is not None and not historical:
         raise ValueError("--energy-budget requires --historical-csv")
-    factory = (EnergyHistoricalRise if historical and args.energy_budget is not None
+    if args.cooperative and args.energy_budget is None:
+        raise ValueError("--cooperative requires historical data and an energy budget")
+    factory = (CooperativeHistoricalRise if args.cooperative else EnergyHistoricalRise if historical and args.energy_budget is not None
                else HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment)
     extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if queued else {}
     if args.energy_budget is not None:
@@ -154,6 +160,8 @@ def run(args):
                        evaluation_useful_deliveries=useful,
                        energy_per_useful_delivery=energy/useful if useful else None,
                        evaluation_delivered_value=sum(r["delivered_value"] for r in heldout))
+    if args.cooperative:
+        summary["relay_totals"]={k:sum(r[k] for r in heldout) for k in ("relay_attempts","relay_uploads","relay_deliveries")}
     (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
     return summary
@@ -173,6 +181,7 @@ def main():
     p.add_argument("--queued",action="store_true")
     p.add_argument("--historical-csv",help="Historical replay CSV; enables measured packet arrivals")
     p.add_argument("--energy-budget",type=float,default=None,help="Normalized incremental energy budget per episode")
+    p.add_argument("--cooperative",action="store_true",help="Enable simulated two-hop relay actions")
     p.add_argument("--energy-weight",type=float,default=.15)
     p.add_argument("--slot-minutes",type=int,default=15)
     p.add_argument("--arrival-rate",type=float,default=1.2)
