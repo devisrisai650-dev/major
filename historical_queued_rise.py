@@ -128,3 +128,32 @@ def split_history(rows):
     if any((r.source,r.variable,r.unit) not in scales for r in test):
         raise ValueError("Test contains unseen series; provide matched development data")
     return train,test,scales,cutoff
+
+
+def external_history(development, evaluation):
+    """Use explicitly separate data; freeze every scale on development only.
+    For unseen stations transfer median within-series scale for matching variable
+    and unit, never derive a scale from evaluation measurements.
+    """
+    if not development or not evaluation:
+        raise ValueError("Both partitions must contain observations")
+    key=lambda r:(r.source,r.variable,r.unit)
+    groups={}
+    last={}
+    for r in development:
+        k=key(r)
+        groups.setdefault(k,[]).append(r.value)
+        last[k]=max(last.get(k,r.observed_at),r.observed_at)
+    scales={k:max(float(np.quantile(v,.9)-np.quantile(v,.1)),1e-9) for k,v in groups.items()}
+    pooled={}
+    for k,v in scales.items():
+        pooled.setdefault(k[1:],[]).append(v)
+    for r in evaluation:
+        k=key(r)
+        if k in last and r.observed_at<=last[k]:
+            raise ValueError("External test must follow development for shared series")
+        if k not in scales:
+            if k[1:] not in pooled:
+                raise ValueError("No development scale for evaluation variable/unit")
+            scales[k]=float(np.median(pooled[k[1:]]))
+    return development,evaluation,scales,None
