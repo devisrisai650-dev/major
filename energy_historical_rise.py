@@ -79,6 +79,9 @@ class EnergyHistoricalRise(HistoricalQueuedRise):
         return np.concatenate([super().state(),
             [self.remaining/max(self.energy_budget,1e-12)]]).astype(np.float32)
 
+    def on_receiver_update(self,row,now):
+        self.received_at[key(row)]=now
+
     def step(self,action):
         if not 0<=action<self.n_actions or not self.mask()[action]:
             raise ValueError("Action exceeds feasibility or energy budget")
@@ -100,7 +103,6 @@ class EnergyHistoricalRise(HistoricalQueuedRise):
         _,_,done,info=super().step(action)
         self.remaining=max(0.,self.remaining-cost)
         if useful and info["delivered"]:
-            self.received_at[key(row)]=self.start+self.slot*self.clock
             if estimate is not None and math.isfinite(estimate.upper-estimate.lower):
                 self.interval_evaluated+=1
                 self.interval_covered+=int(estimate.lower<=row.value<=estimate.upper)
