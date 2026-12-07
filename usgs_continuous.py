@@ -5,6 +5,7 @@ import math
 import os
 import sqlite3
 import time
+import sys
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -14,12 +15,14 @@ from historical_freshness import timestamp
 BASE = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/"
 PARAMETERS = {"00060": ("discharge","m3/s",0.028316846592),
               "00065": ("gauge_height","m",0.3048)}
+SOURCE_UNITS={"00060":{"ft^3/s","ft3/s","ft³/s"},"00065":{"ft"}}
 
 def fetch(site, start=None, end=None, api_key=None):
     if bool(start) != bool(end):
         raise ValueError("Supply both historical bounds or neither")
     if start and timestamp(start) >= timestamp(end):
         raise ValueError("Invalid time interval")
+    site = "USGS-"+site if site.isdigit() else site
     collection = "continuous" if start else "latest-continuous"
     for code in PARAMETERS:
         params = {"monitoring_location_id":site,"parameter_code":code,"limit":1000,"f":"json"}
@@ -54,6 +57,8 @@ def normalize(feature, retrieved):
     variable, unit, factor = PARAMETERS[code]
     if p.get("value") is None:
         return None
+    if p.get("unit_of_measure") not in SOURCE_UNITS[code]:
+        raise ValueError("Unexpected or missing USGS unit for parameter "+code)
     value = float(p["value"])
     if not math.isfinite(value) or value == -999999:
         return None
@@ -65,7 +70,8 @@ def normalize(feature, retrieved):
             json.dumps(p,sort_keys=True))
 
 def connect(path):
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path,timeout=30)
+    db.execute("PRAGMA journal_mode=WAL")
     db.execute("""CREATE TABLE IF NOT EXISTS observations (
       source TEXT, series TEXT, variable TEXT, observed_at TEXT, value REAL,
       unit TEXT, first_seen TEXT, last_seen TEXT, provider_json TEXT,
@@ -83,7 +89,10 @@ def store(db, rows):
 def collect(db, site, start=None, end=None):
     count = 0
     batch = []
+    expected="USGS-"+site if site.isdigit() else site
     for feature in fetch(site,start,end,os.getenv("USGS_API_KEY")):
+        if feature.get("properties",{}).get("monitoring_location_id")!=expected:
+            raise ValueError("USGS response station mismatch")
         row = normalize(feature,datetime.now(timezone.utc))
         if row is not None:
             batch.append(row)
@@ -109,8 +118,16 @@ def main():
     db = connect(a.db)
     try:
         while True:
-            print(json.dumps({"retrieved_records":collect(db,a.site,a.start,a.end),
-                              "cached_records":db.execute("SELECT count(*) FROM observations").fetchone()[0]}),flush=True)
+            try:
+                count=collect(db,a.site,a.start,a.end)
+                print(json.dumps({"status":"FETCH_OK","retrieved_records":count,
+                                  "checked_at":datetime.now(timezone.utc).isoformat(),
+                                  "cached_records":db.execute("SELECT count(*) FROM observations").fetchone()[0]}),flush=True)
+            except (URLError,TimeoutError,OSError,ValueError,KeyError,TypeError,RuntimeError) as exc:
+                if not a.poll_seconds:
+                    raise
+                print(json.dumps({"status":"SOURCE_UNAVAILABLE","checked_at":datetime.now(timezone.utc).isoformat(),
+                                  "error_type":type(exc).__name__}),file=sys.stderr,flush=True)
             if not a.poll_seconds:
                 break
             time.sleep(a.poll_seconds)
