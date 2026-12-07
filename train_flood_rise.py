@@ -14,6 +14,7 @@ from queued_flood_rise import QueuedFloodRise
 from historical_queued_rise import HistoricalQueuedRise, split_history
 from historical_freshness import load_csv
 from energy_historical_rise import EnergyHistoricalRise
+from receiver_uncertainty import ReceiverUncertainty
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MODES = ("OMA", "NOMA", "RSMA", "WAIT")
@@ -58,7 +59,9 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
         used = env.energy_budget-env.remaining
         queue_metrics.update(energy_used=used,useful_deliveries=env.useful_deliveries,
                              delivered_value=env.delivered_value,
-                             energy_per_useful_delivery=used/env.useful_deliveries if env.useful_deliveries else None)
+                             energy_per_useful_delivery=used/env.useful_deliveries if env.useful_deliveries else None,
+                             receiver_interval_evaluated=env.interval_evaluated,
+                             receiver_interval_covered=env.interval_covered)
     if receiver_coverage:
         queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
@@ -99,6 +102,9 @@ def run(args):
         train_rows, test_rows, scales, cutoff = split_history(load_csv(args.historical_csv))
         train_extra.update(rows=train_rows,value_scales=scales,slot_minutes=args.slot_minutes)
         eval_extra.update(rows=test_rows,value_scales=scales,slot_minutes=args.slot_minutes)
+        if args.energy_budget is not None:
+            model=ReceiverUncertainty.fit(train_rows)
+            train_extra["uncertainty_model"]=eval_extra["uncertainty_model"]=model
     env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **train_extra)
     state = env.reset("HIGH")
     agent = DistributionalAgent(len(state), env.n_actions,
@@ -140,7 +146,11 @@ def run(args):
     if args.energy_budget is not None:
         energy=sum(r["energy_used"] for r in heldout)
         useful=sum(r["useful_deliveries"] for r in heldout)
-        summary.update(energy_units="normalized_incremental",evaluation_energy_used=energy,
+        evaluated=sum(r["receiver_interval_evaluated"] for r in heldout)
+        covered=sum(r["receiver_interval_covered"] for r in heldout)
+        summary.update(receiver_interval_evaluated=evaluated,receiver_interval_covered=covered,
+                       receiver_interval_coverage=covered/evaluated if evaluated else None,
+                       energy_units="normalized_incremental",evaluation_energy_used=energy,
                        evaluation_useful_deliveries=useful,
                        energy_per_useful_delivery=energy/useful if useful else None,
                        evaluation_delivered_value=sum(r["delivered_value"] for r in heldout))
