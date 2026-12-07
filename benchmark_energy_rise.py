@@ -9,7 +9,8 @@ import numpy as np
 import torch
 from adaptive_access import evaluate
 from distributional_agent import DistributionalAgent
-from energy_historical_rise import EnergyHistoricalRise
+from cooperative_historical_rise import CooperativeHistoricalRise
+from core_baselines import DoubleDQN, TabularQ
 from historical_freshness import load_csv
 from historical_queued_rise import split_history
 from train_flood_rise import episode
@@ -27,9 +28,11 @@ class Reference:
         obs=dict(self.env.obs)
         radius=self.env.calibrator.radius() if self.env.conformal else 0.
         obs["snr_db"]=obs["snr_db"]-radius
-        valid=[int(i) for i in np.flatnonzero(mask) if i!=self.env.wait]
+        if mask[self.env.forward]:
+            return self.env.forward
+        valid=[int(i) for i in np.flatnonzero(mask) if i<len(self.env.actions)]
         if not valid:
-            return self.env.wait
+            return self.env.upload if mask[self.env.upload] else self.env.wait
         # Minimize assumed energy first, then maximize conservative primary rate.
         return max(valid,key=lambda i:(-self.env.action_cost(i),
                       evaluate(obs,self.env.actions[i])[0],-i))
@@ -44,6 +47,7 @@ SCENARIOS={
     "normal":{"rain_mm":0.,"node_outage_probability":0.,"node_recovery_probability":.5},
     "severe":{"rain_mm":30.,"node_outage_probability":.25,"node_recovery_probability":.2},
     "extreme":{"rain_mm":60.,"node_outage_probability":.55,"node_recovery_probability":.1},
+    "partition":{"rain_mm":60.,"node_outage_probability":1.,"node_recovery_probability":0.},
 }
 
 def aggregate(rows):
@@ -63,6 +67,8 @@ def aggregate(rows):
                 "expiration_ratio":sum(r["expired"] for r in group)/max(1,arrivals),
                 "delivered_value":sum(r["delivered_value"] for r in group),
                 "energy_used":energy,"energy_per_useful_delivery":energy/useful if useful else None,
+                "relay_attempts":sum(r["relay_attempts"] for r in group),
+                "relay_deliveries":sum(r["relay_deliveries"] for r in group),
                 "receiver_interval_evaluated":evaluated,"receiver_interval_coverage":covered/evaluated if evaluated else None,
                 "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))})
     return out
@@ -99,22 +105,29 @@ def run(a):
     rows=[]
     for scenario in a.scenarios:
         for seed in range(a.seeds):
-            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","no_uncertainty_greedy","qr_dqn","flood_rise"):
+            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","no_uncertainty_greedy","tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise"):
                 schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi","no_uncertainty_greedy":"receiver_no_uncertainty"}.get(policy,"receiver")
                 def make(data,s):
-                    return EnergyHistoricalRise(data,scales,seed=s,max_steps=a.steps,
+                    return CooperativeHistoricalRise(data,scales,seed=s,max_steps=a.steps,
+                        relay_enabled=policy!="no_relay_rise",
                         channel_context=SCENARIOS[scenario],energy_budget=a.energy_budget,
                         scheduler_policy=schedule,slot_minutes=a.slot_minutes,uncertainty_model=uncertainty)
-                if policy in ("qr_dqn","flood_rise"):
+                learned=policy in ("tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise")
+                if learned:
                     env=make(train,seed)
                     state=env.reset()
-                    cls=MeanQuantile if policy=="qr_dqn" else DistributionalAgent
-                    agent=cls(len(state),env.n_actions,quantiles=a.quantiles,seed=seed)
+                    if policy=="tabular_q":
+                        agent=TabularQ(env.n_actions,seed=seed)
+                    elif policy=="dqn":
+                        agent=DoubleDQN(len(state),env.n_actions,seed=seed)
+                    else:
+                        cls=MeanQuantile if policy=="qr_dqn" else DistributionalAgent
+                        agent=cls(len(state),env.n_actions,quantiles=a.quantiles,seed=seed)
                     for i in range(a.train_episodes):
                         episode(env,agent,"HIGH",max(.05,1-.95*i/max(1,a.train_episodes-1)),
                                 True,a.batch_size)
                 evaluation=make(test,10000+seed)
-                if policy not in ("qr_dqn","flood_rise"):
+                if not learned:
                     agent=Reference(evaluation,"fixed" if policy=="fixed" else "greedy")
                 for i in range(a.eval_episodes):
                     row=episode(evaluation,agent,"HIGH")
