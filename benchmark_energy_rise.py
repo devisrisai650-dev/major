@@ -13,6 +13,7 @@ from energy_historical_rise import EnergyHistoricalRise
 from historical_freshness import load_csv
 from historical_queued_rise import split_history
 from train_flood_rise import episode
+from receiver_uncertainty import ReceiverUncertainty
 
 class Reference:
     def __init__(self,env,kind):
@@ -54,12 +55,15 @@ def aggregate(rows):
             arrivals=sum(r["arrivals"] for r in group)
             useful=sum(r["useful_deliveries"] for r in group)
             energy=sum(r["energy_used"] for r in group)
+            evaluated=sum(r["receiver_interval_evaluated"] for r in group)
+            covered=sum(r["receiver_interval_covered"] for r in group)
             out.append({"scenario":scenario,"policy":policy,"episodes":len(group),
                 "arrivals":arrivals,"packet_delivery_ratio":sum(r["delivered"] for r in group)/max(1,arrivals),
                 "useful_delivery_ratio":useful/max(1,arrivals),
                 "expiration_ratio":sum(r["expired"] for r in group)/max(1,arrivals),
                 "delivered_value":sum(r["delivered_value"] for r in group),
                 "energy_used":energy,"energy_per_useful_delivery":energy/useful if useful else None,
+                "receiver_interval_evaluated":evaluated,"receiver_interval_coverage":covered/evaluated if evaluated else None,
                 "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))})
     return out
 
@@ -91,15 +95,16 @@ def run(a):
     output=Path(a.output)
     if output.exists(): raise FileExistsError(output)
     train,test,scales,cutoff=split_history(load_csv(a.input))
+    uncertainty=ReceiverUncertainty.fit(train)
     rows=[]
     for scenario in a.scenarios:
         for seed in range(a.seeds):
-            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","qr_dqn","flood_rise"):
-                schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi"}.get(policy,"receiver")
+            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","no_uncertainty_greedy","qr_dqn","flood_rise"):
+                schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi","no_uncertainty_greedy":"receiver_no_uncertainty"}.get(policy,"receiver")
                 def make(data,s):
                     return EnergyHistoricalRise(data,scales,seed=s,max_steps=a.steps,
                         channel_context=SCENARIOS[scenario],energy_budget=a.energy_budget,
-                        scheduler_policy=schedule,slot_minutes=a.slot_minutes)
+                        scheduler_policy=schedule,slot_minutes=a.slot_minutes,uncertainty_model=uncertainty)
                 if policy in ("qr_dqn","flood_rise"):
                     env=make(train,seed)
                     state=env.reset()
