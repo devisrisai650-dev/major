@@ -72,6 +72,13 @@ class ReceiverUncertainty:
             now,old.observed_at if old else None,estimate,value_scale=scale,
             age_scale_seconds=age_scale_seconds,
             weights=(.4,.4,.2) if uncertainty else (.5,.5,0.))
+        if result.eligible and estimate is None and old is not None:
+            # Compare with the receiver's current known value at decision time.
+            # This is an innovation score, not a retrospectively issued forecast.
+            innovation=min(1.,abs(row.value-old.value)/scale)
+            return replace(result,innovation=innovation,
+                           score=result.score+(.4 if uncertainty else .5)*innovation,
+                           reason="receiver_innovation_only")
         if unknown:
             return replace(result,score=result.score-(.2*result.uncertainty if uncertainty else 0.),
                            uncertainty=0.,reason="interval_unavailable")
