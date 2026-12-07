@@ -13,6 +13,7 @@ from flood_rise_environment import FloodRiseEnvironment
 from queued_flood_rise import QueuedFloodRise
 from historical_queued_rise import HistoricalQueuedRise, split_history
 from historical_freshness import load_csv
+from energy_historical_rise import EnergyHistoricalRise
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MODES = ("OMA", "NOMA", "RSMA", "WAIT")
@@ -53,6 +54,11 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
     queue_metrics = ({**env.scheduler.metrics(),
                       "mean_aoi_slots": float(np.mean(aoi)) if aoi else None}
                      if isinstance(env, QueuedFloodRise) else {})
+    if isinstance(env, EnergyHistoricalRise):
+        used = env.energy_budget-env.remaining
+        queue_metrics.update(energy_used=used,useful_deliveries=env.useful_deliveries,
+                             delivered_value=env.delivered_value,
+                             energy_per_useful_delivery=used/env.useful_deliveries if env.useful_deliveries else None)
     if receiver_coverage:
         queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
@@ -81,8 +87,13 @@ def run(args):
     context = {"rain_mm": args.rain_mm}
     historical = bool(args.historical_csv)
     queued = args.queued or historical
-    factory = HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment
+    if args.energy_budget is not None and not historical:
+        raise ValueError("--energy-budget requires --historical-csv")
+    factory = (EnergyHistoricalRise if historical and args.energy_budget is not None
+               else HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment)
     extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if queued else {}
+    if args.energy_budget is not None:
+        extra.update(energy_budget=args.energy_budget,energy_weight=args.energy_weight)
     train_extra, eval_extra = dict(extra), dict(extra)
     if historical:
         train_rows, test_rows, scales, cutoff = split_history(load_csv(args.historical_csv))
@@ -126,6 +137,13 @@ def run(args):
         summary["queue_totals"] = totals
         summary["packet_delivery_ratio"] = totals["delivered"]/max(1,totals["arrivals"])
         summary["deadline_expiration_ratio"] = totals["expired"]/max(1,totals["arrivals"])
+    if args.energy_budget is not None:
+        energy=sum(r["energy_used"] for r in heldout)
+        useful=sum(r["useful_deliveries"] for r in heldout)
+        summary.update(energy_units="normalized_incremental",evaluation_energy_used=energy,
+                       evaluation_useful_deliveries=useful,
+                       energy_per_useful_delivery=energy/useful if useful else None,
+                       evaluation_delivered_value=sum(r["delivered_value"] for r in heldout))
     (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
     return summary
@@ -144,6 +162,8 @@ def main():
     p.add_argument("--threads",type=int,default=1)
     p.add_argument("--queued",action="store_true")
     p.add_argument("--historical-csv",help="Historical replay CSV; enables measured packet arrivals")
+    p.add_argument("--energy-budget",type=float,default=None,help="Normalized incremental energy budget per episode")
+    p.add_argument("--energy-weight",type=float,default=.15)
     p.add_argument("--slot-minutes",type=int,default=15)
     p.add_argument("--arrival-rate",type=float,default=1.2)
     p.add_argument("--coefficients",type=float,nargs=3,default=[.4,.3,.3])
