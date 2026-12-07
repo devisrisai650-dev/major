@@ -4,7 +4,7 @@ Fit on development observations, never held-out targets. Temporal dependence
 and selective delivery preclude a conditional coverage guarantee.
 """
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 
 from receiver_information_value import Measurement, ReceiverEstimate, information_value
@@ -66,11 +66,13 @@ class ReceiverUncertainty:
 
     def utility(self,row,old,received_at,now,scale,*,uncertainty=True,age_scale_seconds=3600.):
         estimate=self.estimate(row,old,received_at)
-        # An unbounded interval is unknown, not evidence of measured high uncertainty.
-        if estimate is not None and not math.isfinite(estimate.upper-estimate.lower):
-            estimate=ReceiverEstimate(estimate.source,estimate.issued_at,estimate.target_at,
-                                      estimate.value,estimate.value,estimate.value)
-        return information_value(Measurement(repr(key(row)),row.observed_at,row.available_at,row.value),
+        # Unknown interval width contributes no uncertainty bonus.
+        unknown=estimate is not None and not math.isfinite(estimate.upper-estimate.lower)
+        result=information_value(Measurement(repr(key(row)),row.observed_at,row.available_at,row.value),
             now,old.observed_at if old else None,estimate,value_scale=scale,
             age_scale_seconds=age_scale_seconds,
             weights=(.4,.4,.2) if uncertainty else (.5,.5,0.))
+        if unknown:
+            return replace(result,score=result.score-(.2*result.uncertainty if uncertainty else 0.),
+                           uncertainty=0.,reason="interval_unavailable")
+        return result
