@@ -12,7 +12,7 @@ from distributional_agent import DistributionalAgent
 from cooperative_historical_rise import CooperativeHistoricalRise
 from core_baselines import DoubleDQN, TabularQ
 from historical_freshness import load_csv
-from historical_queued_rise import split_history
+from historical_queued_rise import split_history, external_history
 from train_flood_rise import episode
 from receiver_uncertainty import ReceiverUncertainty
 
@@ -100,7 +100,8 @@ def run(a):
     torch.set_num_threads(1)
     output=Path(a.output)
     if output.exists(): raise FileExistsError(output)
-    train,test,scales,cutoff=split_history(load_csv(a.input))
+    data=load_csv(a.input)
+    train,test,scales,cutoff=(external_history(data,load_csv(a.test_input)) if a.test_input else split_history(data))
     uncertainty=ReceiverUncertainty.fit(train)
     rows=[]
     for scenario in a.scenarios:
@@ -134,7 +135,8 @@ def run(a):
                     rows.append(dict(row,scenario=scenario,policy=policy,seed=seed,episode=i))
                 print(f"{scenario}: seed={seed} policy={policy}",flush=True)
     result=dict(simulation_only=True,energy_units="normalized_incremental",
-                config=vars(a),historical_cutoff=cutoff.isoformat(),
+                config=vars(a),historical_cutoff=cutoff.isoformat() if cutoff else None,
+                partition_type="external" if a.test_input else "chronological_80_20",
                 summary=aggregate(rows),paired_useful_delivery=paired_intervals(rows),results=rows)
     with output.open("x",encoding="utf-8") as f:
         json.dump(result,f,indent=2,allow_nan=False)
@@ -143,6 +145,7 @@ def run(a):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input",required=True)
+    p.add_argument("--test-input",help="Independent holdout CSV; input is development only")
     p.add_argument("--output",default="energy_benchmark.json")
     p.add_argument("--seeds",type=int,default=3)
     p.add_argument("--train-episodes",type=int,default=100)
