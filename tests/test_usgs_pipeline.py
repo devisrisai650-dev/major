@@ -8,7 +8,7 @@ from usgs_replay import read_observations, impair
 T = timestamp("2025-01-01T00:00:00Z")
 
 def feature(approval="Approved"):
-    return {"properties":{"parameter_code":"00065","value":"10",
+    return {"properties":{"parameter_code":"00065","unit_of_measure":"ft","value":"10",
             "time":T.isoformat(),"monitoring_location_id":"USGS-test",
             "time_series_id":"1","approval_status":approval}}
 
