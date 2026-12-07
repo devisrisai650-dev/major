@@ -53,6 +53,19 @@ class FloodRiseEnvironment:
         mask[self.wait] = True
         return mask
 
+    def transmit(self, action, truth):
+        """Return rates, RIS switch flag and mode for one simulated slot."""
+        if action == self.wait:
+            return np.zeros(2), False, "WAIT"
+        selected = self.actions[action]
+        rates = evaluate(truth, selected)
+        switched = selected.ris != self.base.current_ris
+        self.base.current_ris = selected.ris
+        return rates, switched, selected.mode
+
+    def after_channel_advance(self):
+        """Extension hook for additional simulated links."""
+
     def step(self, action):
         if not 0 <= action < self.n_actions:
             raise ValueError("Invalid action")
@@ -62,15 +75,7 @@ class FloodRiseEnvironment:
         truth = self.base.measurements
         radius = self.calibrator.radius()
         weight = PRIORITY_WEIGHT[self.base.priority]
-        rates = np.zeros(2)
-        switched = False
-        mode = "WAIT"
-        if action != self.wait:
-            selected = self.actions[action]
-            rates = evaluate(truth,selected)
-            switched = selected.ris != self.base.current_ris
-            self.base.current_ris = selected.ris
-            mode = selected.mode
+        rates, switched, mode = self.transmit(action, truth)
         delivered = rates >= self.required
         reward = weight*(1.0 if delivered[0] else -1.25)
         reward += 0.5*float(delivered[1])-0.2*float(switched)
@@ -81,6 +86,7 @@ class FloodRiseEnvironment:
         self.base.measurements = self.base.simulator.measure()
         self.base._history.append(self.base.measurements)
         self.obs = self.base.observe()
+        self.after_channel_advance()
         done = self.base.step_count >= self.base.max_steps
         return self.state(),float(reward),done,{"mode":mode,
             "delivered":bool(delivered[0]),"secondary_delivered":bool(delivered[1]),
