@@ -113,3 +113,15 @@ def test_greedy_prefers_feasible_dual_delivery():
     assert a<len(env.actions)
     _,_,_,info=env.step(a)
     assert info["delivered_count"]==2
+
+
+def test_episode_diagnostics_and_accounting():
+    from train_flood_rise import episode
+    env=make()
+    row=episode(env,Reference(env,"greedy"),"HIGH")
+    assert row["arrivals"]==sum(row[k] for k in ("delivered","expired","dropped","pending"))
+    assert row["delivered"]<=2*row["steps"]
+    assert row["packets_per_slot"]==pytest.approx(row["delivered"]/row["steps"])
+    assert sum(row["wait_"+k] for k in WAIT_REASONS)==row["wait"]
+    assert 0<=row["slots_affordable_feasible"]<=row["slots_robust_feasible"]<=row["slots_observed_feasible"]<=row["steps"]
+    assert 0<=row["energy_used"]<=env.energy_budget+1e-9
