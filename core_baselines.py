@@ -47,8 +47,8 @@ class TabularQ:
     @staticmethod
     def discretize(state):
         s=np.asarray(state)
-        if s.size!=62:raise ValueError("Expected cooperative historical state")
-        return tuple(int(x) for x in [
+        if s.size not in (62,70):raise ValueError("Expected cooperative historical state")
+        bins = [
             np.digitize(s[:24].max(),[-.1,.1,.3]),
             np.digitize(s[24:48].mean(),[.1,.5,.9]),
             np.digitize(s[48],[.1,.3,.8]),
@@ -56,7 +56,10 @@ class TabularQ:
             np.digitize(s[51],[.02,.1,.3]),
             np.digitize(s[52],[.1,.3]),
             np.digitize(s[56],[.1,.4,.75]),
-            int(s[57]>.5),int(s[58]>.5),int(s[59]>.5)])
+            int(s[57]>.5),int(s[58]>.5),int(s[59]>.5)]
+        if s.size==70:
+            bins.extend([int(s[62]>.5),np.digitize(s[63],[.1,.3]),int(s[65]>.5),int(s[67]>.5),np.digitize(s[69],[.25,.5,.75])])
+        return tuple(int(x) for x in bins)
 
     def act(self,state,mask,urgency=0.,epsilon=0.):
         valid=np.flatnonzero(mask)
