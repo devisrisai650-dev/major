@@ -10,6 +10,8 @@ import torch
 from adaptive_access import evaluate
 from distributional_agent import DistributionalAgent
 from cooperative_historical_rise import CooperativeHistoricalRise
+from multi_packet_rise import MultiPacketRise, WAIT_REASONS
+from adaptive_access import evaluate_many
 from core_baselines import DoubleDQN, TabularQ
 from historical_freshness import load_csv
 from historical_queued_rise import split_history, external_history
@@ -28,6 +30,21 @@ class Reference:
         obs=dict(self.env.obs)
         radius=self.env.calibrator.radius() if self.env.conformal else 0.
         obs["snr_db"]=obs["snr_db"]-radius
+        if isinstance(self.env,MultiPacketRise):
+            valid=np.flatnonzero(mask[:len(self.env.actions)])
+            if valid.size:
+                r=evaluate_many(obs,self.env.actions)
+                # Maximize predicted packet completions per normalized unit.
+                direct=max(valid.tolist(),key=lambda i:(
+                    self.env.expected_direct_count(r[i])/self.env.action_cost(i),
+                    self.env.expected_direct_count(r[i]),-i))
+                if mask[self.env.forward] and (1/self.env.action_cost(self.env.forward)>
+                    self.env.expected_direct_count(r[direct])/self.env.action_cost(direct)):
+                    return self.env.forward
+                return direct
+            if mask[self.env.forward]:return self.env.forward
+            if mask[self.env.upload]:return self.env.upload
+            return self.env.wait
         if mask[self.env.forward]:
             return self.env.forward
         valid=[int(i) for i in np.flatnonzero(mask) if i<len(self.env.actions)]
@@ -61,7 +78,7 @@ def aggregate(rows):
             energy=sum(r["energy_used"] for r in group)
             evaluated=sum(r["receiver_interval_evaluated"] for r in group)
             covered=sum(r["receiver_interval_covered"] for r in group)
-            out.append({"scenario":scenario,"policy":policy,"episodes":len(group),
+            item={"scenario":scenario,"policy":policy,"episodes":len(group),
                 "arrivals":arrivals,"packet_delivery_ratio":sum(r["delivered"] for r in group)/max(1,arrivals),
                 "useful_delivery_ratio":useful/max(1,arrivals),
                 "expiration_ratio":sum(r["expired"] for r in group)/max(1,arrivals),
@@ -70,7 +87,17 @@ def aggregate(rows):
                 "relay_attempts":sum(r["relay_attempts"] for r in group),
                 "relay_deliveries":sum(r["relay_deliveries"] for r in group),
                 "receiver_interval_evaluated":evaluated,"receiver_interval_coverage":covered/evaluated if evaluated else None,
-                "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))})
+                "receiver_series_fraction":float(np.mean([r["mean_receiver_series_fraction"] for r in group]))}
+            if "packets_per_slot" in group[0]:
+                slots=sum(r["steps"] for r in group)
+                item.update(packets_per_slot=sum(r["delivered"] for r in group)/slots,
+                    dual_delivered_slots=sum(r["dual_delivered_slots"] for r in group),
+                    wait_reasons={k:sum(r["wait_"+k] for r in group) for k in WAIT_REASONS},
+                    feasibility_slots={k:sum(r["slots_"+k] for r in group) for k in ("observed_feasible","robust_feasible","affordable_feasible","two_payloads_available")})
+                for metric in ("mean_delay_minutes","mean_aoi_minutes"):
+                    values=[r[metric] for r in group if r[metric] is not None]
+                    item[metric]=float(np.mean(values)) if values else None
+            out.append(item)
     return out
 
 def paired_intervals(rows, draws=2000):
@@ -103,17 +130,22 @@ def run(a):
     data=load_csv(a.input)
     train,test,scales,cutoff=(external_history(data,load_csv(a.test_input)) if a.test_input else split_history(data))
     uncertainty=ReceiverUncertainty.fit(train)
+    multi=getattr(a,"multi_packet",False)
+    policies=("fixed","greedy","fifo_greedy","aoi_greedy","no_uncertainty_greedy","tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise")
+    if multi:policies+=("single_stream_rise",)
     rows=[]
     for scenario in a.scenarios:
         for seed in range(a.seeds):
-            for policy in ("fixed","greedy","fifo_greedy","aoi_greedy","no_uncertainty_greedy","tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise"):
+            for policy in policies:
                 schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi","no_uncertainty_greedy":"receiver_no_uncertainty"}.get(policy,"receiver")
                 def make(data,s):
-                    return CooperativeHistoricalRise(data,scales,seed=s,max_steps=a.steps,
+                    factory=MultiPacketRise if multi else CooperativeHistoricalRise
+                    extra=dict(deadline_minutes=a.deadline_minutes,dual_stream=policy!="single_stream_rise") if multi else {}
+                    return factory(data,scales,seed=s,max_steps=a.steps,
                         relay_enabled=policy!="no_relay_rise",
                         channel_context=SCENARIOS[scenario],energy_budget=a.energy_budget,
-                        scheduler_policy=schedule,slot_minutes=a.slot_minutes,uncertainty_model=uncertainty)
-                learned=policy in ("tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise")
+                        scheduler_policy=schedule,slot_minutes=a.slot_minutes,uncertainty_model=uncertainty,**extra)
+                learned=policy in ("tabular_q","dqn","qr_dqn","no_relay_rise","flood_rise","single_stream_rise")
                 if learned:
                     env=make(train,seed)
                     state=env.reset()
@@ -136,6 +168,7 @@ def run(a):
                 print(f"{scenario}: seed={seed} policy={policy}",flush=True)
     result=dict(simulation_only=True,energy_units="normalized_incremental",
                 config=vars(a),historical_cutoff=cutoff.isoformat() if cutoff else None,
+                environment_version="v4_multi_packet" if multi else "v3_single_packet",
                 partition_type="external" if a.test_input else "chronological_80_20",
                 summary=aggregate(rows),paired_useful_delivery=paired_intervals(rows),results=rows)
     with output.open("x",encoding="utf-8") as f:
@@ -153,6 +186,8 @@ def main():
     p.add_argument("--steps",type=int,default=40)
     p.add_argument("--quantiles",type=int,default=21)
     p.add_argument("--batch-size",type=int,default=64)
+    p.add_argument("--multi-packet",action="store_true",help="Enable V4 plus single-stream ablation")
+    p.add_argument("--deadline-minutes",type=float,default=120.)
     p.add_argument("--slot-minutes",type=int,default=15)
     p.add_argument("--energy-budget",type=float,default=40.)
     p.add_argument("--scenarios",nargs="+",choices=list(SCENARIOS),default=list(SCENARIOS))
