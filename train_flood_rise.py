@@ -174,6 +174,11 @@ def run(args):
                        evaluation_useful_deliveries=useful,
                        energy_per_useful_delivery=energy/useful if useful else None,
                        evaluation_delivered_value=sum(r["delivered_value"] for r in heldout))
+    if multi_packet:
+        summary.update(environment_version="v4_multi_packet",
+            evaluation_packets_per_slot=sum(r["delivered"] for r in heldout)/sum(r["steps"] for r in heldout),
+            dual_delivered_slots=sum(r["dual_delivered_slots"] for r in heldout),
+            wait_reasons={k:sum(r["wait_"+k] for r in heldout) for k in WAIT_REASONS})
     if args.cooperative:
         summary["relay_totals"]={k:sum(r[k] for r in heldout) for k in ("relay_attempts","relay_uploads","relay_deliveries")}
     (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
