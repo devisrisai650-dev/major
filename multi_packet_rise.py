@@ -34,7 +34,6 @@ class MultiPacketRise(CooperativeHistoricalRise):
         self.diagnostic_slots=Counter()
         self.dual_delivered_slots=0
         self.delay_minutes=[]
-        self.selected_age_minutes=[]
 
     def reset(self,priority=None):
         self.second=self.upload_packet=self.forward_packet=None
@@ -102,8 +101,10 @@ class MultiPacketRise(CooperativeHistoricalRise):
         f=self.forward_packet
         u=self.upload_packet
         slot_minutes=self.slot.total_seconds()/60
-        # Existing 62 dimensions retained for older reference features.
-        return np.concatenate([super().state(),[
+        # Existing feature positions retained; deadline scaled in wall-clock time.
+        base=super().state()
+        base[52]=(self.packet.deadline-self.clock)*slot_minutes/self.deadline_minutes if self.packet else 0.
+        return np.concatenate([base,[
             float(p is not None),self.score(p)/4 if p else 0.,
             (p.deadline-self.clock)*slot_minutes/self.deadline_minutes if p else 0.,
             float(u is not None),self.score(u)/4 if u else 0.,
