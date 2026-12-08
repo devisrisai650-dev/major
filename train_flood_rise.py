@@ -16,6 +16,7 @@ from historical_freshness import load_csv
 from energy_historical_rise import EnergyHistoricalRise
 from receiver_uncertainty import ReceiverUncertainty
 from cooperative_historical_rise import CooperativeHistoricalRise
+from multi_packet_rise import MultiPacketRise, WAIT_REASONS
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MODES = ("OMA", "NOMA", "RSMA", "WAIT", "RELAY_UPLOAD", "RELAY_FORWARD")
@@ -66,6 +67,14 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
     if isinstance(env, CooperativeHistoricalRise):
         queue_metrics.update(relay_attempts=env.relay_attempts,relay_uploads=env.relay_uploads,
                              relay_deliveries=env.relay_deliveries,relay_buffered=len(env.buffer))
+    if isinstance(env, MultiPacketRise):
+        queue_metrics.update(packets_per_slot=env.scheduler.delivered/steps,
+            dual_delivered_slots=env.dual_delivered_slots,
+            mean_delay_minutes=float(np.mean(env.delay_minutes)) if env.delay_minutes else None,
+            mean_aoi_minutes=float(np.mean(aoi))*env.slot.total_seconds()/60 if aoi else None)
+        queue_metrics.update({"wait_"+k:env.wait_reasons[k] for k in WAIT_REASONS})
+        queue_metrics.update({"slots_"+k:env.diagnostic_slots[k] for k in
+            ("observed_feasible","robust_feasible","affordable_feasible","two_payloads_available")})
     if receiver_coverage:
         queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
@@ -96,13 +105,18 @@ def run(args):
     queued = args.queued or historical
     if args.energy_budget is not None and not historical:
         raise ValueError("--energy-budget requires --historical-csv")
+    multi_packet=getattr(args,"multi_packet",False)
+    if multi_packet:
+        args.cooperative=True
     if args.cooperative and args.energy_budget is None:
         raise ValueError("--cooperative requires historical data and an energy budget")
-    factory = (CooperativeHistoricalRise if args.cooperative else EnergyHistoricalRise if historical and args.energy_budget is not None
+    factory = (MultiPacketRise if multi_packet else CooperativeHistoricalRise if args.cooperative else EnergyHistoricalRise if historical and args.energy_budget is not None
                else HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment)
     extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if queued else {}
     if args.energy_budget is not None:
         extra.update(energy_budget=args.energy_budget,energy_weight=args.energy_weight)
+    if multi_packet:
+        extra.update(deadline_minutes=args.deadline_minutes)
     train_extra, eval_extra = dict(extra), dict(extra)
     if historical:
         train_rows, test_rows, scales, cutoff = split_history(load_csv(args.historical_csv))
@@ -181,6 +195,8 @@ def main():
     p.add_argument("--queued",action="store_true")
     p.add_argument("--historical-csv",help="Historical replay CSV; enables measured packet arrivals")
     p.add_argument("--energy-budget",type=float,default=None,help="Normalized incremental energy budget per episode")
+    p.add_argument("--multi-packet",action="store_true",help="Enable dual-stream historical payload scheduling")
+    p.add_argument("--deadline-minutes",type=float,default=120.)
     p.add_argument("--cooperative",action="store_true",help="Enable simulated two-hop relay actions")
     p.add_argument("--energy-weight",type=float,default=.15)
     p.add_argument("--slot-minutes",type=int,default=15)
