@@ -16,12 +16,13 @@ from historical_freshness import load_csv
 from historical_queued_rise import split_history, external_history
 from receiver_uncertainty import ReceiverUncertainty
 from riva_policy import RivaEnvironment, RivaPolicy
+from riva_slot_policy import RivaSlotPolicy
 from train_flood_rise import episode
 
 DEFAULT_POLICIES=("riva","riva_no_lookahead","riva_no_error","greedy",
                   "fifo_greedy","aoi_greedy","no_uncertainty_greedy")
 LEARNED=("flood_rise","qr_dqn","dqn","tabular_q","no_relay_rise","single_stream_rise")
-POLICIES=DEFAULT_POLICIES+LEARNED+("fixed",)
+POLICIES=DEFAULT_POLICIES+LEARNED+("fixed","riva_slot","riva_slot_no_lookahead","riva_slot_no_error")
 METRICS=("reconstruction_loss","missing_fraction","known_reconstruction_loss",
          "useful_delivery_ratio","energy_per_useful_delivery")
 
@@ -39,7 +40,7 @@ def metrics(rows):
         energy_per_useful_delivery=sum(r["energy_used"] for r in rows)/useful if useful else None)
 
 
-def compare(rows,draws=2000):
+def compare(rows,draws=2000,target="riva"):
     """Paired seed differences: RIVA minus baseline, not independent slots.
 
     Undefined ratios remain null; intervals are descriptive with few seeds.
@@ -52,12 +53,12 @@ def compare(rows,draws=2000):
         for r in g:by.setdefault((r["policy"],r["seed"]),[]).append(r)
         values={k:metrics(v) for k,v in by.items()}
         seeds=sorted({r["seed"] for r in g})
-        if not any(("riva",s) in values for s in seeds):continue
-        for p in sorted({r["policy"] for r in g}-{"riva"}):
+        if not any((target,s) in values for s in seeds):continue
+        for p in sorted({r["policy"] for r in g}-{target}):
             for metric in METRICS:
                 differences=[]
                 for s in seeds:
-                    x=values["riva",s][metric]
+                    x=values[target,s][metric]
                     y=values[p,s][metric]
                     if x is not None and y is not None:differences.append(x-y)
                 d=np.array(differences,dtype=float)
@@ -93,7 +94,7 @@ def run(a):
                         scheduler_policy=schedule,uncertainty_model=uncertainty,
                         relay_enabled=policy!="no_relay_rise",
                         dual_stream=policy!="single_stream_rise",
-                        riva_ranking=candidate,error_aware=policy!="riva_no_error")
+                        riva_ranking=candidate,error_aware=policy not in ("riva_no_error","riva_slot_no_error"))
                 if policy in LEARNED:
                     env=make(train,seed)
                     state=env.reset()
@@ -106,7 +107,8 @@ def run(a):
                         episode(env,agent,"HIGH",max(.05,1-.95*i/max(1,a.train_episodes-1)),True,a.batch_size)
                 evaluation=make(test,10000+seed)
                 if candidate:
-                    agent=RivaPolicy(evaluation,energy_price=a.energy_price,lookahead=policy!="riva_no_lookahead")
+                    cls=RivaSlotPolicy if policy.startswith("riva_slot") else RivaPolicy
+                    agent=cls(evaluation,energy_price=a.energy_price,lookahead=policy not in ("riva_no_lookahead","riva_slot_no_lookahead"))
                 elif policy not in LEARNED:
                     agent=Reference(evaluation,"fixed" if policy=="fixed" else "greedy")
                 for i in range(a.eval_episodes):
@@ -118,12 +120,12 @@ def run(a):
     for item in summary:
         group=[r for r in rows if (r["scenario"],r["policy"])==(item["scenario"],item["policy"])]
         item.update(metrics(group))
-    result=dict(simulation_only=True,algorithm="RIVA_candidate_v1",
+    result=dict(simulation_only=True,algorithm="RIVA_slot_candidate_v2_comparison" if any(p.startswith("riva_slot") for p in a.policies) else "RIVA_candidate_v1",
         energy_units="normalized_incremental",environment_version="v4_with_reconstruction_metric",
         config=vars(a),partition_type="external" if a.test_input else "chronological_80_20",
         historical_cutoff=cutoff.isoformat() if cutoff else None,
         reconstruction_metric="bounded_normalized_absolute_error_missing_penalty_1",
-        summary=summary,paired_riva_differences=compare(rows),results=rows)
+        summary=summary,paired_riva_differences=compare(rows),paired_riva_slot_differences=compare(rows,target="riva_slot"),results=rows)
     with output.open("x",encoding="utf-8") as f:
         json.dump(result,f,indent=2,allow_nan=False)
     return result
