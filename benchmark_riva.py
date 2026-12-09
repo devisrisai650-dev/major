@@ -4,6 +4,7 @@ Default run needs no neural training. Include learning references explicitly
 with --policies. The V4 benchmark and its previous outputs remain unchanged.
 """
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import numpy as np
@@ -17,12 +18,14 @@ from historical_queued_rise import split_history, external_history
 from receiver_uncertainty import ReceiverUncertainty
 from riva_policy import RivaEnvironment, RivaPolicy
 from riva_slot_policy import RivaSlotPolicy
+from riva_radio_environment import RivaRadioEnvironment, RadioGreedy
 from train_flood_rise import episode
 
 DEFAULT_POLICIES=("riva","riva_no_lookahead","riva_no_error","greedy",
                   "fifo_greedy","aoi_greedy","no_uncertainty_greedy")
 LEARNED=("flood_rise","qr_dqn","dqn","tabular_q","no_relay_rise","single_stream_rise")
-POLICIES=DEFAULT_POLICIES+LEARNED+("fixed","riva_slot","riva_slot_no_lookahead","riva_slot_no_error")
+RADIO_POLICIES=("riva_slot_single","riva_slot_link","riva_slot_v3","greedy_v3","riva_slot_v3_no_lookahead","riva_slot_v3_no_error")
+POLICIES=DEFAULT_POLICIES+LEARNED+("fixed","riva_slot","riva_slot_no_lookahead","riva_slot_no_error")+RADIO_POLICIES
 METRICS=("reconstruction_loss","missing_fraction","known_reconstruction_loss",
          "useful_delivery_ratio","energy_per_useful_delivery")
 
@@ -88,13 +91,15 @@ def run(a):
                 schedule={"fifo_greedy":"fifo","aoi_greedy":"aoi",
                           "no_uncertainty_greedy":"receiver_no_uncertainty"}.get(policy,"receiver")
                 def make(data,s):
-                    return RivaEnvironment(data,scales,seed=s,max_steps=a.steps,
+                    factory=RivaRadioEnvironment if policy in RADIO_POLICIES else RivaEnvironment
+                    extra=dict(single_link=policy!="riva_slot_link",link_calibration=policy!="riva_slot_single") if policy in RADIO_POLICIES else {}
+                    return factory(data,scales,seed=s,max_steps=a.steps,
                         channel_context=SCENARIOS[scenario],energy_budget=a.energy_budget,
                         deadline_minutes=a.deadline_minutes,slot_minutes=a.slot_minutes,
                         scheduler_policy=schedule,uncertainty_model=uncertainty,
                         relay_enabled=policy!="no_relay_rise",
                         dual_stream=policy!="single_stream_rise",
-                        riva_ranking=candidate,error_aware=policy not in ("riva_no_error","riva_slot_no_error"))
+                        riva_ranking=candidate,error_aware=policy not in ("riva_no_error","riva_slot_no_error","riva_slot_v3_no_error"),**extra)
                 if policy in LEARNED:
                     env=make(train,seed)
                     state=env.reset()
@@ -108,7 +113,9 @@ def run(a):
                 evaluation=make(test,10000+seed)
                 if candidate:
                     cls=RivaSlotPolicy if policy.startswith("riva_slot") else RivaPolicy
-                    agent=cls(evaluation,energy_price=a.energy_price,lookahead=policy not in ("riva_no_lookahead","riva_slot_no_lookahead"))
+                    agent=cls(evaluation,energy_price=a.energy_price,lookahead=policy not in ("riva_no_lookahead","riva_slot_no_lookahead","riva_slot_v3_no_lookahead"))
+                elif policy=="greedy_v3":
+                    agent=RadioGreedy(evaluation)
                 elif policy not in LEARNED:
                     agent=Reference(evaluation,"fixed" if policy=="fixed" else "greedy")
                 for i in range(a.eval_episodes):
@@ -120,12 +127,17 @@ def run(a):
     for item in summary:
         group=[r for r in rows if (r["scenario"],r["policy"])==(item["scenario"],item["policy"])]
         item.update(metrics(group))
-    result=dict(simulation_only=True,algorithm="RIVA_slot_candidate_v2_comparison" if any(p.startswith("riva_slot") for p in a.policies) else "RIVA_candidate_v1",
+        if "radio_diagnostics" in group[0]:
+            counts=Counter()
+            for row in group:counts.update(row["radio_diagnostics"])
+            n=counts["finite_conditional_checks"]
+            item["radio_diagnostics"]=dict(counts,conditional_lower_coverage=counts["finite_conditional_covered"]/n if n else None)
+    result=dict(simulation_only=True,algorithm="RIVA_radio_candidate_v3_comparison" if any(p in RADIO_POLICIES for p in a.policies) else ("RIVA_slot_candidate_v2_comparison" if any(p.startswith("riva_slot") for p in a.policies) else "RIVA_candidate_v1"),
         energy_units="normalized_incremental",environment_version="v4_with_reconstruction_metric",
         config=vars(a),partition_type="external" if a.test_input else "chronological_80_20",
         historical_cutoff=cutoff.isoformat() if cutoff else None,
         reconstruction_metric="bounded_normalized_absolute_error_missing_penalty_1",
-        summary=summary,paired_riva_differences=compare(rows),paired_riva_slot_differences=compare(rows,target="riva_slot"),results=rows)
+        summary=summary,paired_riva_differences=compare(rows),paired_riva_slot_differences=compare(rows,target="riva_slot"),paired_riva_v3_differences=compare(rows,target="riva_slot_v3"),results=rows)
     with output.open("x",encoding="utf-8") as f:
         json.dump(result,f,indent=2,allow_nan=False)
     return result
