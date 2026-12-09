@@ -59,6 +59,14 @@ def evaluate(observation, action):
     available = np.asarray(observation["available"], dtype=bool)
     c, r = action.channel, action.ris
     second = (c+1) % snr.shape[0]
+    # Full-slot OMA explicitly assigns all resources to one stream.
+    # Legacy actions use interior splits and retain the two-link requirement.
+    if action.mode=="OMA" and action.split in (0.,1.):
+        j=0 if action.split==1. else 1
+        link=c if j==0 else second
+        out=np.zeros(2)
+        if available[link,r]:out[j]=np.log2(1+10**(snr[link,r]/10))
+        return out
     if not (available[c,r] and available[second,r]):
         return np.zeros(2)
     return rates([snr[c,r],snr[second,r]],action.mode,action.split)
@@ -90,7 +98,11 @@ def evaluate_many(observation, actions):
     split=np.array([a.split for a in actions],dtype=float)
     modes=np.array([a.mode for a in actions])
     second=(channels+1)%snr.shape[0]
-    valid=available[channels,ris]&available[second,ris]
+    first=available[channels,ris]
+    other=available[second,ris]
+    single_first=(modes=="OMA")&(split==1.)
+    single_second=(modes=="OMA")&(split==0.)
+    valid=np.where(single_first,first,np.where(single_second,other,first&other))
     g=np.power(10.,np.column_stack((snr[channels,ris],snr[second,ris]))/10.)
     if (not np.isfinite(g[valid]).all() or not np.isfinite(split[valid]).all()
             or np.any((split[valid]<0)|(split[valid]>1))):
