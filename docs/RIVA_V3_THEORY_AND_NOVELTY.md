@@ -1,4 +1,4 @@
-# RIVA V3 — theory and preliminary novelty assessment (2026-12-09)
+# RIVA V3 — theory and preliminary novelty assessment
 
 ## Evidence
 User-provided riva_validation_v3.json parsed in full: 840 episodes, 16,800 slots, three seeds, ten 20-slot episodes per policy/scenario/seed, 40 normalized energy per episode. No packet accounting, slot accounting, wait accounting or energy-budget violations; 210 partition episodes all had zero delivery. Not a new simulator execution or complete pytest certification.
