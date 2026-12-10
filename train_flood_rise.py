@@ -11,9 +11,15 @@ import torch
 from distributional_agent import DistributionalAgent
 from flood_rise_environment import FloodRiseEnvironment
 from queued_flood_rise import QueuedFloodRise
+from historical_queued_rise import HistoricalQueuedRise, split_history
+from historical_freshness import load_csv
+from energy_historical_rise import EnergyHistoricalRise
+from receiver_uncertainty import ReceiverUncertainty
+from cooperative_historical_rise import CooperativeHistoricalRise
+from multi_packet_rise import MultiPacketRise, WAIT_REASONS
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
-MODES = ("OMA", "NOMA", "RSMA", "WAIT")
+MODES = ("OMA", "NOMA", "RSMA", "WAIT", "RELAY_UPLOAD", "RELAY_FORWARD")
 
 
 def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
@@ -25,6 +31,7 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
     covered_before = env.calibrator.covered
     count_before = env.calibrator.count
     aoi = []
+    receiver_coverage = []
     done = False
     while not done:
         action = agent.act(state, mask, env.urgency, epsilon)
@@ -42,12 +49,34 @@ def episode(env, agent, priority, epsilon=0.0, train=False, batch_size=64):
         modes[info["mode"]] += 1
         if info.get("mean_aoi_slots") is not None:
             aoi.append(info["mean_aoi_slots"])
+        if "receiver_series_fraction" in info:
+            receiver_coverage.append(info["receiver_series_fraction"])
         state, mask = next_state, next_mask
     steps = sum(modes.values())
     count = env.calibrator.count - count_before
     queue_metrics = ({**env.scheduler.metrics(),
                       "mean_aoi_slots": float(np.mean(aoi)) if aoi else None}
                      if isinstance(env, QueuedFloodRise) else {})
+    if isinstance(env, EnergyHistoricalRise):
+        used = env.energy_budget-env.remaining
+        queue_metrics.update(energy_used=used,useful_deliveries=env.useful_deliveries,
+                             delivered_value=env.delivered_value,
+                             energy_per_useful_delivery=used/env.useful_deliveries if env.useful_deliveries else None,
+                             receiver_interval_evaluated=env.interval_evaluated,
+                             receiver_interval_covered=env.interval_covered)
+    if isinstance(env, CooperativeHistoricalRise):
+        queue_metrics.update(relay_attempts=env.relay_attempts,relay_uploads=env.relay_uploads,
+                             relay_deliveries=env.relay_deliveries,relay_buffered=len(env.buffer))
+    if isinstance(env, MultiPacketRise):
+        queue_metrics.update(packets_per_slot=env.scheduler.delivered/steps,
+            dual_delivered_slots=env.dual_delivered_slots,
+            mean_delay_minutes=float(np.mean(env.delay_minutes)) if env.delay_minutes else None,
+            mean_aoi_minutes=float(np.mean(aoi))*env.slot.total_seconds()/60 if aoi else None)
+        queue_metrics.update({"wait_"+k:env.wait_reasons[k] for k in WAIT_REASONS})
+        queue_metrics.update({"slots_"+k:env.diagnostic_slots[k] for k in
+            ("observed_feasible","robust_feasible","affordable_feasible","two_payloads_available")})
+    if receiver_coverage:
+        queue_metrics["mean_receiver_series_fraction"] = float(np.mean(receiver_coverage))
     return dict(priority=priority, steps=steps, reward=total,
                 delivery=delivered/steps, secondary_delivery=secondary/steps,
                 coverage=(env.calibrator.covered-covered_before)/count if count else None,
@@ -72,9 +101,31 @@ def run(args):
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
     context = {"rain_mm": args.rain_mm}
-    factory = QueuedFloodRise if args.queued else FloodRiseEnvironment
-    extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if args.queued else {}
-    env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **extra)
+    historical = bool(args.historical_csv)
+    queued = args.queued or historical
+    if args.energy_budget is not None and not historical:
+        raise ValueError("--energy-budget requires --historical-csv")
+    multi_packet=getattr(args,"multi_packet",False)
+    if multi_packet:
+        args.cooperative=True
+    if args.cooperative and args.energy_budget is None:
+        raise ValueError("--cooperative requires historical data and an energy budget")
+    factory = (MultiPacketRise if multi_packet else CooperativeHistoricalRise if args.cooperative else EnergyHistoricalRise if historical and args.energy_budget is not None
+               else HistoricalQueuedRise if historical else QueuedFloodRise if queued else FloodRiseEnvironment)
+    extra = dict(arrival_rate=args.arrival_rate, coefficients=args.coefficients) if queued else {}
+    if args.energy_budget is not None:
+        extra.update(energy_budget=args.energy_budget,energy_weight=args.energy_weight)
+    if multi_packet:
+        extra.update(deadline_minutes=args.deadline_minutes)
+    train_extra, eval_extra = dict(extra), dict(extra)
+    if historical:
+        train_rows, test_rows, scales, cutoff = split_history(load_csv(args.historical_csv))
+        train_extra.update(rows=train_rows,value_scales=scales,slot_minutes=args.slot_minutes)
+        eval_extra.update(rows=test_rows,value_scales=scales,slot_minutes=args.slot_minutes)
+        if args.energy_budget is not None:
+            model=ReceiverUncertainty.fit(train_rows)
+            train_extra["uncertainty_model"]=eval_extra["uncertainty_model"]=model
+    env = factory(seed=args.seed, max_steps=args.steps, channel_context=context, **train_extra)
     state = env.reset("HIGH")
     agent = DistributionalAgent(len(state), env.n_actions,
                                 quantiles=args.quantiles, seed=args.seed)
@@ -93,7 +144,7 @@ def run(args):
     # Fresh simulator and calibration state; online calibration continues,
     # but network weights and replay memory are not updated during evaluation.
     evaluation = factory(seed=args.eval_seed, max_steps=args.steps,
-                         channel_context=context, **extra)
+                         channel_context=context, **eval_extra)
     heldout = [dict(episode=i+1, **episode(evaluation, agent, PRIORITIES[i % 4]))
                for i in range(args.eval_episodes)]
     write_csv(output/"evaluation.csv", heldout)
@@ -102,11 +153,34 @@ def run(args):
                "evaluation_delivery":float(np.mean([r["delivery"] for r in heldout])),
                "evaluation_coverage":float(np.mean([r["coverage"] for r in heldout])),
                "evaluation_mode_counts":{m:sum(r[m.lower()] for r in heldout) for m in MODES}}
-    if args.queued:
+    if historical:
+        summary["historical_cutoff"] = cutoff.isoformat()
+        summary["historical_train_rows"] = len(train_rows)
+        summary["historical_test_rows"] = len(test_rows)
+        summary["receiver_series_fraction"] = float(np.mean([r["mean_receiver_series_fraction"] for r in heldout]))
+    if queued:
         totals = {k:sum(r[k] for r in heldout) for k in ("arrivals","delivered","expired","dropped","pending")}
         summary["queue_totals"] = totals
         summary["packet_delivery_ratio"] = totals["delivered"]/max(1,totals["arrivals"])
         summary["deadline_expiration_ratio"] = totals["expired"]/max(1,totals["arrivals"])
+    if args.energy_budget is not None:
+        energy=sum(r["energy_used"] for r in heldout)
+        useful=sum(r["useful_deliveries"] for r in heldout)
+        evaluated=sum(r["receiver_interval_evaluated"] for r in heldout)
+        covered=sum(r["receiver_interval_covered"] for r in heldout)
+        summary.update(receiver_interval_evaluated=evaluated,receiver_interval_covered=covered,
+                       receiver_interval_coverage=covered/evaluated if evaluated else None,
+                       energy_units="normalized_incremental",evaluation_energy_used=energy,
+                       evaluation_useful_deliveries=useful,
+                       energy_per_useful_delivery=energy/useful if useful else None,
+                       evaluation_delivered_value=sum(r["delivered_value"] for r in heldout))
+    if multi_packet:
+        summary.update(environment_version="v4_multi_packet",
+            evaluation_packets_per_slot=sum(r["delivered"] for r in heldout)/sum(r["steps"] for r in heldout),
+            dual_delivered_slots=sum(r["dual_delivered_slots"] for r in heldout),
+            wait_reasons={k:sum(r["wait_"+k] for r in heldout) for k in WAIT_REASONS})
+    if args.cooperative:
+        summary["relay_totals"]={k:sum(r[k] for r in heldout) for k in ("relay_attempts","relay_uploads","relay_deliveries")}
     (output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
     return summary
@@ -124,6 +198,13 @@ def main():
     p.add_argument("--rain-mm",type=float,default=10.0)
     p.add_argument("--threads",type=int,default=1)
     p.add_argument("--queued",action="store_true")
+    p.add_argument("--historical-csv",help="Historical replay CSV; enables measured packet arrivals")
+    p.add_argument("--energy-budget",type=float,default=None,help="Normalized incremental energy budget per episode")
+    p.add_argument("--multi-packet",action="store_true",help="Enable dual-stream historical payload scheduling")
+    p.add_argument("--deadline-minutes",type=float,default=120.)
+    p.add_argument("--cooperative",action="store_true",help="Enable simulated two-hop relay actions")
+    p.add_argument("--energy-weight",type=float,default=.15)
+    p.add_argument("--slot-minutes",type=int,default=15)
     p.add_argument("--arrival-rate",type=float,default=1.2)
     p.add_argument("--coefficients",type=float,nargs=3,default=[.4,.3,.3])
     p.add_argument("--output",default="outputs/flood_rise_run")

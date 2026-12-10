@@ -86,8 +86,11 @@ class QueuedFloodRise(FloodRiseEnvironment):
             reward -= self.scheduler.dropped-dropped_before
         else:
             self.packet = None
+        delivered = bool(packet is not None and info["delivered"])
         info.update(self.scheduler.metrics())
-        info["packet_delivered"] = bool(packet is not None and info["delivered"])
+        info["queue_delivered"] = info["delivered"]
+        info["delivered"] = delivered
+        info["packet_delivered"] = delivered
         info["mean_aoi_slots"] = float(np.mean([
             self.scheduler.age(s,self.clock) for s in self.scheduler.latest
         ])) if self.scheduler.latest else None
