@@ -37,9 +37,12 @@ class ContextFeedback:
         band=0 if slack<.5 else 1 if slack<2. else 2
         return action.mode,stream,bool(single),band
 
-    def probability(self, feature):
+    def mode_probability(self, feature):
         pool=self.pool.get(feature[:2],())
-        prior=(1+sum(pool))/(2+len(pool))
+        return (1+sum(pool))/(2+len(pool))
+
+    def probability(self, feature):
+        prior=self.mode_probability(feature)
         history=self.context.get(feature,())
         return (sum(history)+self.strength*prior)/(len(history)+self.strength)
 
@@ -95,7 +98,7 @@ class ResearchEnvironment(RivaRadioEnvironment):
                 if p is None or rates[j]<self.required[j]:continue
                 feature=self.feedback.feature(self.actions[action],j,rates[j],self.required[j])
                 pending.append((j,feature,self.feedback.probability(feature),
-                                self.direct_probability(self.actions[action].mode,j)))
+                                self.feedback.mode_probability(feature)))
         state,reward,done,info=super().step(action)
         secondary=bool(info["secondary_delivered"])
         successes=(info["delivered_count"]-int(secondary)>0,secondary)
