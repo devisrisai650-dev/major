@@ -180,6 +180,8 @@ app.include_router(direct_messages_router)
 from services.live_gauge import router as live_gauge_router
 app.include_router(live_gauge_router)
 app.include_router(warning_router)
+from services.riva_lab import router as riva_lab_router
+app.include_router(riva_lab_router)
 
 @app.on_event("startup")
 async def initialize_auth_database():
