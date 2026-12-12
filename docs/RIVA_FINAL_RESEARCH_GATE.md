@@ -44,3 +44,8 @@ Default 3 scenarios x 6 policies x 20 seeds x 10 episodes = 3600 evaluation epis
 - Clean reproducibility: preserve uncommitted changes; capture a clean checkout, exact input hashes/metadata, runtime and dependency lock, and verify a rerun.
 - Manuscript: working draft created, final results, journal selection, author details, bibliography formatting and mentor review pending.
 - Frontend/deployment: out of scope.
+
+
+## Final benchmark disposition — 2026-12-12 (supersedes earlier execution-pending status)
+
+Completed stored-result audit of riva_final_matched.json (SHA256 3c00baa27625538dd46186fc5f91057c79e55bf7f4a06e8d959401c7a55b2223), 3600 episodes, 72000 slots, 143496 arrivals, zero violations in specified checks. All 18 group metric checks and all 75 paired bootstrap differences/intervals recomputed and matched. See updated RIVA_JOURNAL_DRAFT.md for full numbers and limitations. Normalization changes four normal episode records, zero severe/extreme records; +9 normal useful deliveries only. AoI remains competitive; no consistent pooled reconstruction benefit established for adaptive access relative to OMA-only. Retain RIVA as studied algorithm; manuscript reframed to empirical startup/capacity diagnosis and matched scheduler trade-offs. No further exploratory algorithm tuning. Final planned comparison complete; clean reproduction, full-text novelty and publication fit review, exact data provenance, current regression output, authors and final formatting still pending. Physical validation deferred, with simulation-only scope explicit. Training budget is recorded but training traces not supplied. No claim of first-ever novelty or guaranteed acceptance.
