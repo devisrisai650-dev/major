@@ -33,3 +33,7 @@ If tests need local untracked datasets or fixtures, document the dependency rath
 - Author affiliations, contributions, funding, conflicts, prior publication disclosure, data/code availability and substantive AI use confirmed by human authors.
 - Coauthor/mentor evaluates whether empirical contribution meets target journal originality threshold given comparable AoI and null degraded-condition normalization ablation.
 - Physical validation not done; simulation-only scope.
+
+## Regression result received — 2026-12-12
+
+User supplied pytest console output from D:\FloodAI\riva-repro using the existing part1 virtual environment: 283 passed, 4 warnings in 61.17 seconds. No failures reported. All four warnings are FastAPI on_event startup/shutdown deprecations (api.py lines 184 and 191 and two framework warnings). No algorithm or API changes are warranted for this regression result. The log supports a successful test run in the separate worktree, but does not itself contain HEAD or git status; confirm those before labeling the exact checkout independently reproduced. The final numerical benchmark has not been rerun on this checkout. Dataset bytes, exact input hashes, metadata, environment freeze, training trace availability and manuscript novelty review remain separate gates. No further exploratory algorithm experiments planned. Begin manuscript typesetting in parallel with these provenance checks.
