@@ -45,6 +45,34 @@ The update gains over independence are descriptive. Neither adjusted sign test c
 
 Under extreme shared outages, adaptive had lower mean loss than count greedy at both stations for every positive penalty tested (0.1, 0.25, 0.5, 1 and 2). At penalty zero, the comparison reversed. Zero gives missing targets no cost and still includes them in the denominator. This differs from mean error conditional on reception. The policies were held fixed during rescoring.
 
+## Additional diagnostics
+
+[Download 100 policy comparisons](diagnostics.csv) or run [diagnostics.py](diagnostics.py) with the same dependencies as below. It reads the included numeric episodes, checks the published summaries and regenerates this table and the four charts below.
+
+### Mean loss ranks
+
+Adaptive ranked second at both sites under extreme shared outages. Static minimax ranked first. A rank difference alone does not establish a statistically meaningful gap. Ranks count policies with lower loss plus one, treating differences within 1e-10 as ties. In the CSV, pareto_loss_energy is 1 when no other policy in that setting has both equal or lower mean loss and energy with at least one strict improvement.
+
+![Loss rankings by station and channel](ranks.png)
+
+### High-loss windows
+
+Under extreme shared outages, the adaptive rule recorded no useful update in 16 of 144 windows at each station. The 90th percentile reached 1.0 for every policy except count greedy at Potomac (0.9925). The mean advantage over greedy therefore did not extend to the worst windows.
+
+![Median and 90th percentile loss](tail.png)
+
+### Transmission choices
+
+Adaptive waited an average of 12.06 of 20 slots at both stations under extreme shared outages. Wait counts include slots without an eligible transmission. Each relay hop counts as one attempt. Updates per attempt can exceed one because dual actions can deliver two readings.
+
+![Mean action counts per window](actions.png)
+
+### Scoring sensitivity
+
+Positive differences favor adaptive. The chart holds transmission choices fixed and varies the missing-reading penalty from zero to one. Several curves overlap near zero. The separate sensitivity table above also covers a penalty of two.
+
+![Loss difference as missingness cost changes](sensitivity.png)
+
 ## Reproduce
 
 From this directory with Python 3.12, run
