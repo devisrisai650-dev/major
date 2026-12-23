@@ -1,5 +1,7 @@
 # RIVA results from two USGS stations
 
+> [Model comparison](model-comparison/) covers 13 policies, 18 metrics and 10 figures, including DQN, Double DQN and Q-learning.
+
 > [Reviewer analysis](reviewer/) includes tail loss, zero-update windows, paired seed tests, penalty sensitivity and reproducible scripts.
 
 Historical discharge and gauge-height measurements were replayed over simulated radio links. Both stations used the same radio draws. These experiments measure delivery and reconstruction, with no field test of warning accuracy.
