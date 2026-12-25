@@ -1,7 +1,7 @@
 import pytest
 from types import SimpleNamespace
-from riva_slot_policy import forwarding_plan,RivaSlotPolicy
-from relay_continuation import relay_decision
+from floodai.riva_slot_policy import forwarding_plan,RivaSlotPolicy
+from floodai.relay_continuation import relay_decision
 
 def test_certain_forwarding_cost():
     r=forwarding_plan([1.,1.],4,2,1.,.1)

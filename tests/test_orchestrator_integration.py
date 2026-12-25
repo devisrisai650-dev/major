@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from ris_agent import QLearningRISAgent
-from semantic_transmission import transmit_semantic_message
+from floodai.ris_agent import QLearningRISAgent
+from floodai.semantic_transmission import transmit_semantic_message
 
 
 def test_transmission_returns_per_attempt_orchestrator_decisions(tmp_path: Path):

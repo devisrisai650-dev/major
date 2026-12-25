@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from evaluate_ris_agent import train_and_evaluate
+from experiments.evaluate_ris_agent import train_and_evaluate
 
 
 def main():

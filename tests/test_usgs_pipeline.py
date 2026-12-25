@@ -1,9 +1,9 @@
 import json
 from datetime import timedelta
 import pytest
-from historical_freshness import timestamp, HistoricalReplay
-from usgs_continuous import connect, normalize, store
-from usgs_replay import read_observations, impair
+from floodai.historical_freshness import timestamp, HistoricalReplay
+from experiments.usgs_continuous import connect, normalize, store
+from experiments.usgs_replay import read_observations, impair
 
 T = timestamp("2025-01-01T00:00:00Z")
 

@@ -4,8 +4,8 @@ from datetime import timedelta
 from pathlib import Path
 import pandas as pd
 import streamlit as st
-from historical_freshness import load_csv, HistoricalReplay, timestamp
-from peer_reliability import SCENARIOS, benchmark, trace, simulate
+from floodai.historical_freshness import load_csv, HistoricalReplay, timestamp
+from floodai.peer_reliability import SCENARIOS, benchmark, trace, simulate
 
 ROOT=Path(__file__).resolve().parent
 st.set_page_config(page_title="FLOOD-RISE | Research console",layout="wide",page_icon="🌊")
@@ -44,7 +44,7 @@ if page=="Overview":
 elif page=="Historical data & freshness":
     p=ROOT/"datasets/reference/observations.csv"
     if not p.exists():
-        st.info("Generate datasets/reference/observations.csv using usgs_replay.py.")
+        st.info("Generate datasets/reference/observations.csv using python -m experiments.usgs_replay.")
     else:
         rows=get_rows(str(p),p.stat().st_mtime_ns)
         keys=sorted({(r.source,r.variable,r.unit) for r in rows})

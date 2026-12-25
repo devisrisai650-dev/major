@@ -1,6 +1,6 @@
 import csv
 
-from evaluate_access_modes import summarize_ablation
+from experiments.evaluate_access_modes import summarize_ablation
 
 
 def test_access_mode_summary_reports_seed_cluster_and_paired_intervals(tmp_path):

@@ -1,4 +1,4 @@
-from peer_reliability import simulate, trace, benchmark
+from floodai.peer_reliability import simulate, trace, benchmark
 
 def test_partition():
     for r in benchmark("Partition",20):

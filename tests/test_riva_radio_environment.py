@@ -2,11 +2,11 @@ from datetime import datetime,timedelta,timezone
 import numpy as np
 import pytest
 
-from adaptive_access import AccessAction,evaluate,evaluate_many
-from historical_freshness import Observation
-from riva_radio_environment import AvailableLinkCalibration,RivaRadioEnvironment,RadioGreedy
-from riva_slot_policy import RivaSlotPolicy
-from train_flood_rise import episode
+from floodai.adaptive_access import AccessAction,evaluate,evaluate_many
+from floodai.historical_freshness import Observation
+from floodai.riva_radio_environment import AvailableLinkCalibration,RivaRadioEnvironment,RadioGreedy
+from floodai.riva_slot_policy import RivaSlotPolicy
+from experiments.train_flood_rise import episode
 
 
 def sample(snr,available):

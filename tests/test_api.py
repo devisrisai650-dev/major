@@ -33,7 +33,7 @@ def test_api_weather_error_is_controlled():
 
 def test_api_learning_is_opt_in_and_persisted_policy_is_not_changed_when_false(tmp_path):
     policy = tmp_path / "policy.npz"
-    from ris_agent import QLearningRISAgent
+    from floodai.ris_agent import QLearningRISAgent
     agent = QLearningRISAgent(seed=9)
     agent.save(policy)
     before = policy.read_bytes()

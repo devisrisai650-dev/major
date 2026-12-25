@@ -1,6 +1,6 @@
 from datetime import datetime,timezone,timedelta
 import pytest
-from usgs_continuous import normalize
+from experiments.usgs_continuous import normalize
 NOW=datetime(2025,1,1,12,tzinfo=timezone.utc)
 def feature(unit="ft^3/s",code="00060"):
     return {"properties":{"parameter_code":code,"unit_of_measure":unit,

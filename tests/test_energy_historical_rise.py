@@ -1,9 +1,9 @@
 from datetime import datetime,timedelta,timezone
 import numpy as np
 import pytest
-from historical_freshness import Observation
-from energy_historical_rise import EnergyHistoricalRise
-from historical_queued_rise import split_history
+from floodai.historical_freshness import Observation
+from floodai.energy_historical_rise import EnergyHistoricalRise
+from floodai.historical_queued_rise import split_history
 
 def make(budget,policy="receiver"):
     t=datetime(2025,1,1,tzinfo=timezone.utc)

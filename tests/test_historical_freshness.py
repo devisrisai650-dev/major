@@ -1,6 +1,6 @@
 from datetime import timedelta
 import pytest
-from historical_freshness import Observation, HistoricalReplay, timestamp, load_csv
+from floodai.historical_freshness import Observation, HistoricalReplay, timestamp, load_csv
 
 T = timestamp("2020-01-01T00:00:00Z")
 

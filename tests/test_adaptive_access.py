@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from adaptive_access import AccessAction, choose, evaluate, rates
+from floodai.adaptive_access import AccessAction, choose, evaluate, rates
 
 
 @pytest.mark.parametrize("mode", ["OMA", "NOMA", "RSMA"])

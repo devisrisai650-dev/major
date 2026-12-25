@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from semantic_transmission import transmit_semantic_message
+from floodai.semantic_transmission import transmit_semantic_message
 from services.flood_scenario_generator import (
     COMMUNICATION_CONDITIONS,
     PLAYBACK_MODES,

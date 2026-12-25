@@ -13,7 +13,7 @@ from services.semantic_priority import (
     generate_semantic_message,
 )
 from services.channel_predictor import predict_channel
-from semantic_transmission import transmit_semantic_message
+from floodai.semantic_transmission import transmit_semantic_message
 
 
 def show(value, unit=""):

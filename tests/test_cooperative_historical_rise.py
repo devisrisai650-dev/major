@@ -1,9 +1,9 @@
 from datetime import datetime,timedelta,timezone
 import numpy as np
 import pytest
-from historical_freshness import Observation
-from cooperative_historical_rise import CooperativeHistoricalRise
-from core_baselines import TabularQ,DoubleDQN
+from floodai.historical_freshness import Observation
+from floodai.cooperative_historical_rise import CooperativeHistoricalRise
+from floodai.core_baselines import TabularQ,DoubleDQN
 
 def make(budget=20,relay_enabled=True,partition=False):
     t=datetime(2025,1,1,tzinfo=timezone.utc)

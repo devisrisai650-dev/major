@@ -7,21 +7,23 @@ on:
     branches: ["feature/evaluation-validation", "feature/floodai-completion"]
     paths:
       - ".github/workflows/research-evaluation.yml"
-      - "evaluate_ris_agent.py"
-      - "evaluate_access_modes.py"
-      - "evaluate_orchestrator.py"
-      - "orchestrator_agent.py"
-      - "semantic_transmission.py"
+      - "experiments/evaluate_ris_agent.py"
+      - "experiments/evaluate_access_modes.py"
+      - "experiments/evaluate_orchestrator.py"
+      - "floodai/orchestrator_agent.py"
+      - "floodai/semantic_transmission.py"
       - "api.py"
       - "main.py"
-      - "plot_results.py"
-      - "ris_agent.py"
-      - "ris_environment.py"
-      - "channel_simulator.py"
-      - "cnoma.py"
-      - "train_channel_model.py"
+      - "experiments/plot_results.py"
+      - "floodai/ris_agent.py"
+      - "floodai/ris_environment.py"
+      - "floodai/channel_simulator.py"
+      - "floodai/cnoma.py"
+      - "experiments/train_channel_model.py"
       - "requirements*.txt"
       - "tests/**"
+      - "floodai/**"
+      - "experiments/**"
   workflow_dispatch:
     inputs:
       train_seeds:
@@ -67,7 +69,7 @@ jobs:
       - name: Check code style
         run: python -m ruff check .
       - name: Train synthetic channel predictor
-        run: python train_channel_model.py --scenario baseline
+        run: python -m experiments.train_channel_model --scenario baseline
       - name: Run multi-seed RIS-CNOMA evaluation
         env:
           TRAIN_SEEDS: ${{ inputs.train_seeds || '10' }}
@@ -75,7 +77,7 @@ jobs:
           EVAL_SEEDS: ${{ inputs.eval_seeds || '5' }}
           STEPS: ${{ inputs.steps || '40' }}
         run: |
-          python -m evaluate_ris_agent \
+          python -m experiments.evaluate_ris_agent \
             --train-seeds "$TRAIN_SEEDS" \
             --train-episodes "$TRAIN_EPISODES" \
             --eval-seeds "$EVAL_SEEDS" \
@@ -83,11 +85,11 @@ jobs:
             --steps "$STEPS" \
             --output-dir outputs
       - name: Evaluate DRL-only versus orchestrated policies
-        run: python evaluate_orchestrator.py --seeds 5 --messages 20 --steps 40 --output outputs/orchestrator_comparison.csv
+        run: python -m experiments.evaluate_orchestrator --seeds 5 --messages 20 --steps 40 --output outputs/orchestrator_comparison.csv
       - name: Run controlled OMA/CNOMA/RIS-CNOMA ablation
-        run: python evaluate_access_modes.py --seeds 10 --steps 200 --output outputs/access_mode_ablation.csv
+        run: python -m experiments.evaluate_access_modes --seeds 10 --steps 200 --output outputs/access_mode_ablation.csv
       - name: Generate plots
-        run: python plot_results.py
+        run: python -m experiments.plot_results
       - name: Upload reproducible research outputs
         if: always()
         uses: actions/upload-artifact@v4

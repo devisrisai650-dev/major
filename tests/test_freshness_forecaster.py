@@ -1,8 +1,8 @@
 from datetime import timedelta
 import math
 import pytest
-from historical_freshness import timestamp
-from freshness_forecaster import FreshnessForecaster
+from floodai.historical_freshness import timestamp
+from floodai.freshness_forecaster import FreshnessForecaster
 
 T=timestamp("2025-01-01T00:00:00Z")
 

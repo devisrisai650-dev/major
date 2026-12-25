@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from ris_agent import QLearningRISAgent
-from ris_environment import RISEnvironment
+from floodai.ris_agent import QLearningRISAgent
+from floodai.ris_environment import RISEnvironment
 from services.semantic_priority import (
     build_semantic_priorities,
     calculate_semantic_compression,

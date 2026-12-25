@@ -1,5 +1,5 @@
 import pytest
-from relay_continuation import relay_decision
+from floodai.relay_continuation import relay_decision
 
 def plan(u,f,**kwargs):
     defaults=dict(budget_ticks=3,upload_ticks=1,forward_ticks=2,packet_value=1.)

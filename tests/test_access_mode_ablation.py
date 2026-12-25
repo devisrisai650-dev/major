@@ -1,4 +1,4 @@
-from evaluate_access_modes import run_ablation
+from experiments.evaluate_access_modes import run_ablation
 
 
 def test_access_mode_ablation_is_reproducible_and_labels_oracle_selection(tmp_path):

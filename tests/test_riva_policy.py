@@ -5,11 +5,11 @@ import math
 import numpy as np
 import pytest
 
-from historical_freshness import Observation
-from riva_policy import RivaEnvironment,RivaPolicy,bounded_loss,relay_forecast
-from benchmark_energy_rise import Reference
-from benchmark_riva import run
-from train_flood_rise import episode
+from floodai.historical_freshness import Observation
+from floodai.riva_policy import RivaEnvironment,RivaPolicy,bounded_loss,relay_forecast
+from experiments.benchmark_energy_rise import Reference
+from experiments.benchmark_riva import run
+from experiments.train_flood_rise import episode
 
 
 def rows():

@@ -1,6 +1,6 @@
 import numpy as np
 
-from channel_simulator import ChannelSimulator
+from floodai.channel_simulator import ChannelSimulator
 
 
 def test_rain_attenuation_is_applied_once_to_snr():
@@ -56,7 +56,7 @@ def test_relay_outage_removes_all_channel_actions_and_recovery_restores_them():
     assert recovered["node_outage_count"] == 0
 
 def test_environment_masks_all_actions_during_total_node_outage():
-    from ris_environment import RISEnvironment
+    from floodai.ris_environment import RISEnvironment
 
     env = RISEnvironment(
         seed=17,

@@ -1,5 +1,5 @@
 import numpy as np
-from adaptive_access import AccessAction,evaluate,evaluate_many
+from floodai.adaptive_access import AccessAction,evaluate,evaluate_many
 
 def test_vectorized_matches_scalar():
     rng=np.random.default_rng(71)

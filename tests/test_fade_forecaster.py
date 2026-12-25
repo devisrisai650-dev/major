@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta, timezone
 import math
 import pytest
-from fade_forecaster import FADE
-from historical_freshness import Observation
-from benchmark_forecasting import benchmark
+from floodai.fade_forecaster import FADE
+from floodai.historical_freshness import Observation
+from experiments.benchmark_forecasting import benchmark
 
 T=datetime(2025,1,1,tzinfo=timezone.utc)
 

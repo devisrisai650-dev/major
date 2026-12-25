@@ -1,5 +1,5 @@
-from evaluate_orchestrator import SCENARIOS, run_episode, summarize_paired_results
-from ris_agent import QLearningRISAgent
+from experiments.evaluate_orchestrator import SCENARIOS, run_episode, summarize_paired_results
+from floodai.ris_agent import QLearningRISAgent
 
 
 def test_orchestrator_evaluation_has_outage_stress_scenario():

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
-from semantic_transmission import transmit_semantic_message
+from floodai.semantic_transmission import transmit_semantic_message
 from services.flood_api import get_discharge_analysis
 from services.flood_state import analyze_flood_state
 from services.gauge_provider import CsvReplayProvider

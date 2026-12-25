@@ -1,7 +1,7 @@
 import numpy as np
 
-from evaluate_ris_agent import bootstrap_ci, choose_action, POLICIES, SCENARIOS
-from ris_environment import RISEnvironment
+from experiments.evaluate_ris_agent import bootstrap_ci, choose_action, POLICIES, SCENARIOS
+from floodai.ris_environment import RISEnvironment
 
 
 def test_bootstrap_ci_is_bounded():

@@ -61,7 +61,7 @@ def load_channel_model():
     path = get_model_path()
     if _model is None or _loaded_model_path != path:
         if not path.exists():
-            raise FileNotFoundError(f"Model unavailable: {path}. Run train_channel_model.py")
+            raise FileNotFoundError(f"Model unavailable: {path}. Run python -m experiments.train_channel_model")
         _model = XGBRegressor()
         _model.load_model(str(path))
         _loaded_model_path = path

@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from adaptive_conformal import AdaptiveConformal
-from distributional_agent import DistributionalAgent
-from flood_rise_environment import FloodRiseEnvironment
+from floodai.adaptive_conformal import AdaptiveConformal
+from floodai.distributional_agent import DistributionalAgent
+from floodai.flood_rise_environment import FloodRiseEnvironment
 
 
 def test_conformal_feedback():

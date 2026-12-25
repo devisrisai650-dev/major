@@ -1,8 +1,8 @@
 import numpy as np
 
-from cnoma import CNOMASimulator
-from ris_agent import QLearningRISAgent, train_agent
-from ris_environment import RISEnvironment
+from floodai.cnoma import CNOMASimulator
+from floodai.ris_agent import QLearningRISAgent, train_agent
+from floodai.ris_environment import RISEnvironment
 
 
 def test_cnoma_power_profiles_and_sic():

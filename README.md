@@ -2,6 +2,19 @@
 
 FloodAI is a reproducible research prototype that combines regional environmental inputs, conservative flood-assessment gating, semantic message selection, a virtual channel/RIS simulator, and multi-seed evaluation.
 
+
+## Project folders
+
+- [Algorithm and radio simulation code](floodai/) — RIVA, receiver state, access methods, channel simulator and scheduling.
+- [Experiment runners](experiments/) — benchmarks, audits, training, data acquisition and replay. Run from the repository root with `python -m experiments.<module>`.
+- [Journal results and model comparison](docs/riva-usgs-results/) — reviewer tables, figures and analysis scripts.
+- [RIVA research and manuscript records](docs/research/) — method notes, prior art, submission and limitations.
+- [Validation reports](docs/validation/), [guides](docs/guides/) and [development history](docs/development/).
+- [Application services](services/), [web dashboards](web/), [tests](tests/), [configuration](config/), [reference data](data/) and [trained models](models/).
+- [Kubernetes](k8s/), [monitoring](monitoring/) and [optional metrics server manifest](deployment/optional/).
+
+The API and Windows launcher remain at the root. Local generated results go in `outputs/`, scratch runs in `work/` and downloaded replay data in `datasets/`. Previously published tables and figures stay under the journal results folder. See [repository migration](docs/REPOSITORY_LAYOUT.md) for old command names and the archived source revision.
+
 ## Safety and provenance boundary
 
 - Flood assessment is **NOT_ASSESSED** unless verified official station-specific warning thresholds and fresh QC-passed gauge evidence are available.
@@ -25,9 +38,9 @@ Use the project virtual environment on Windows:
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe train_channel_model.py --scenario baseline
+.\.venv\Scripts\python.exe -m experiments.train_channel_model --scenario baseline
 .\.venv\Scripts\python.exe runtime.py --train-seeds 10 --train-episodes 250 --eval-seeds 5 --eval-episodes-per-seed 1 --steps 40
-.\.venv\Scripts\python.exe plot_results.py
+.\.venv\Scripts\python.exe -m experiments.plot_results
 .\.venv\Scripts\python.exe main.py --region region_001 --seed 1234
 .\.venv\Scripts\python.exe -m uvicorn api:app --reload
 ```
@@ -47,12 +60,12 @@ The internal pipeline records its reason, observed SNR summary, available-node c
 Compare the DRL-only controller against the rule-based orchestrator on paired seeded light/moderate/severe channel scenarios with:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe evaluate_orchestrator.py --seeds 5 --messages 20 --steps 40 --output outputs/orchestrator_comparison.csv
+.\\.venv\\Scripts\\python.exe -m experiments.evaluate_orchestrator --seeds 5 --messages 20 --steps 40 --output outputs/orchestrator_comparison.csv
 ```
 
 The episode CSV reports delivery, latency, policy-selection counts and outage exposure for each paired message. The run also writes a paired summary CSV (by default, `outputs/orchestrator_comparison_paired_summary.csv`) with DRL and orchestrated delivery rates, the orchestrated-minus-DRL paired delivery difference and a 95% paired-bootstrap confidence interval, latency differences, and fallback/safe-wait activation rates. A CI that includes zero does not establish a delivery benefit. The access-mode ablation also writes outputs/access_mode_ablation_summary.csv with seed-cluster 95% confidence intervals and paired delivery comparisons; if a paired interval includes zero, report “no benefit established.” The outage-stress experiment confirms the fallback paths activate, but the currently observed run does not show a delivery improvement; orchestration should not be described as more reliable without further evidence.
 
-Reference stress-evaluation findings and limitations are recorded in [`docs/ORCHESTRATOR_STRESS_RESULTS.md`](docs/ORCHESTRATOR_STRESS_RESULTS.md). Re-run the experiment and inspect the generated paired summary before making any performance claim.\n\nRun the orchestrator tests with:
+Reference stress-evaluation findings and limitations are recorded in [`docs/validation/ORCHESTRATOR_STRESS_RESULTS.md`](docs/validation/ORCHESTRATOR_STRESS_RESULTS.md). Re-run the experiment and inspect the generated paired summary before making any performance claim.\n\nRun the orchestrator tests with:
 
 ```powershell
 .\\.venv\\Scripts\\python.exe -m pytest tests/test_orchestrator_agent.py -q
@@ -91,7 +104,7 @@ The channel simulator includes correlated fading, Rician components, rain attenu
 
 ## Access-mode ablation
 
-Run `python evaluate_access_modes.py --seeds 10 --steps 200 --output outputs/access_mode_ablation.csv` to compare OMA without RIS, CNOMA without RIS, and RIS-CNOMA on the same seeded synthetic channel scenarios. This is a controlled **perfect-current-CSI physical-layer ablation**: it helps isolate the access-mode/RIS effect but is not a DRL-policy comparison, and its selection strategy is explicitly labeled `perfect_current_CSI_oracle`. The CI workflow runs this ablation and uploads the CSV with the other research outputs. No result from this experiment is a field measurement.
+Run `python -m experiments.evaluate_access_modes --seeds 10 --steps 200 --output outputs/access_mode_ablation.csv` to compare OMA without RIS, CNOMA without RIS, and RIS-CNOMA on the same seeded synthetic channel scenarios. This is a controlled **perfect-current-CSI physical-layer ablation**: it helps isolate the access-mode/RIS effect but is not a DRL-policy comparison, and its selection strategy is explicitly labeled `perfect_current_CSI_oracle`. The CI workflow runs this ablation and uploads the CSV with the other research outputs. No result from this experiment is a field measurement.
 
 The internal communication pipeline computes a separate simulated link status. It is not used as a flood warning and is not returned by the user-facing dashboard API. Flood status remains conservatively gated by the existing official-threshold and QC rules.
 
@@ -163,7 +176,7 @@ Before treating a run as a reproducible project result:
 
 ## Internal synthetic scenario generator
 
-The seeded synthetic scenario generator remains a developer/research component for reproducible tests. It is not part of the user-facing dashboard, its router is not mounted on the public API, and synthetic time series are not returned to the browser. The dashboard presents only region selection, selected-hour weather, conservative flood assessment, environmental indicators, and data/system alerts. See [`docs/SCENARIO_LAB.md`](docs/SCENARIO_LAB.md) for the internal boundary and tests.
+The seeded synthetic scenario generator remains a developer/research component for reproducible tests. It is not part of the user-facing dashboard, its router is not mounted on the public API, and synthetic time series are not returned to the browser. The dashboard presents only region selection, selected-hour weather, conservative flood assessment, environmental indicators, and data/system alerts. See [`docs/development/SCENARIO_LAB.md`](docs/development/SCENARIO_LAB.md) for the internal boundary and tests.
 
 
 ## Authentication, platform admin, and Gmail alerts

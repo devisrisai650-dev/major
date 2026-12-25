@@ -1,12 +1,12 @@
 from datetime import datetime,timedelta,timezone
 import pytest
 
-from adaptive_access import AccessAction
-from historical_freshness import Observation
-from riva_context_feedback import ContextFeedback, ResearchEnvironment, ContextRiva
-from riva_radio_environment import RivaRadioEnvironment
-from riva_slot_policy import RivaSlotPolicy
-from train_flood_rise import episode
+from floodai.adaptive_access import AccessAction
+from floodai.historical_freshness import Observation
+from floodai.riva_context_feedback import ContextFeedback, ResearchEnvironment, ContextRiva
+from floodai.riva_radio_environment import RivaRadioEnvironment
+from floodai.riva_slot_policy import RivaSlotPolicy
+from experiments.train_flood_rise import episode
 
 
 def test_context_separation_and_shrinkage():

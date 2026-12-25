@@ -1,4 +1,4 @@
-from semantic_scheduler import Packet, SemanticScheduler
+from floodai.semantic_scheduler import Packet, SemanticScheduler
 
 
 def packet(i, priority="HIGH", generated=0, deadline=5, source="gauge"):

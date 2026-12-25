@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import pytest
-from receiver_information_value import Measurement, ReceiverEstimate, information_value
+from floodai.receiver_information_value import Measurement, ReceiverEstimate, information_value
 
 T=datetime(2025,1,1,tzinfo=timezone.utc)
 NOW=T+timedelta(minutes=15)

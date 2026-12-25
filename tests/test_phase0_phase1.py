@@ -1,9 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from ris_agent import QLearningRISAgent
-from ris_environment import RISEnvironment
-from semantic_transmission import priority_for_message
+from floodai.ris_agent import QLearningRISAgent
+from floodai.ris_environment import RISEnvironment
+from floodai.semantic_transmission import priority_for_message
 from services.gauge_provider import CsvReplayProvider, LiveProvider
 from services.semantic_priority import (
     build_semantic_priorities,

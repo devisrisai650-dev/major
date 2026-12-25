@@ -1,6 +1,6 @@
 import numpy as np
 import torch
-from flood_rise_core import rsma_rates, conformal_radius, QuantileNetwork, quantile_loss, select_action
+from floodai.flood_rise_core import rsma_rates, conformal_radius, QuantileNetwork, quantile_loss, select_action
 
 def test_rsma_zero_common():
     common, private = rsma_rates([1,2],0,[1,0],1)

@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
-from communication_stress import compare, SCENARIOS
+from experiments.communication_stress import compare, SCENARIOS
 
 ROOT=Path(__file__).resolve().parent
 st.set_page_config(page_title="FLOOD-RISE | Research Lab",page_icon="🌊",layout="wide")
@@ -42,7 +42,7 @@ elif page=="USGS observations":
     st.subheader("Cached continuous observations")
     db=ROOT/"usgs.sqlite"
     if not db.is_file():
-        st.info("Collect data with usgs_continuous.py before opening this page.")
+        st.info("Collect data with python -m experiments.usgs_continuous before opening this page.")
     else:
         try:
             with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True) as conn:
@@ -101,7 +101,7 @@ elif page=="RL experiments":
     st.subheader("Saved distributional RL training")
     summaries=sorted((ROOT/"outputs").glob("*/summary.json"))
     if not summaries:
-        st.info("Run train_flood_rise.py to generate experiment evidence.")
+        st.info("Run python -m experiments.train_flood_rise to generate experiment evidence.")
     else:
         path=st.selectbox("Experiment",summaries,format_func=lambda p:p.parent.name)
         try:

@@ -2,10 +2,10 @@ from datetime import datetime,timedelta,timezone
 import numpy as np
 import pytest
 
-from historical_freshness import Observation
-from multi_packet_rise import MultiPacketRise, WAIT_REASONS
-from core_baselines import TabularQ
-from benchmark_energy_rise import Reference
+from floodai.historical_freshness import Observation
+from floodai.multi_packet_rise import MultiPacketRise, WAIT_REASONS
+from floodai.core_baselines import TabularQ
+from experiments.benchmark_energy_rise import Reference
 
 def make(slot=15,budget=40.,dual=True,conformal=False,partition=False):
     t=datetime(2025,1,1,tzinfo=timezone.utc)
@@ -116,7 +116,7 @@ def test_greedy_prefers_feasible_dual_delivery():
 
 
 def test_episode_diagnostics_and_accounting():
-    from train_flood_rise import episode
+    from experiments.train_flood_rise import episode
     env=make()
     row=episode(env,Reference(env,"greedy"),"HIGH")
     assert row["arrivals"]==sum(row[k] for k in ("delivered","expired","dropped","pending"))

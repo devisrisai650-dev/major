@@ -1,4 +1,4 @@
-from communication_stress import compare
+from experiments.communication_stress import compare
 
 def test_partition():
     for row in compare("Partition",20,10):

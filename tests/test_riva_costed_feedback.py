@@ -3,13 +3,13 @@ from datetime import datetime,timedelta,timezone
 import numpy as np
 import pytest
 
-from adaptive_access import AccessAction
-from historical_freshness import Observation
-from benchmark_energy_rise import SCENARIOS
-from riva_costed_feedback import (active_entries,SelectedCalibration,
+from floodai.adaptive_access import AccessAction
+from floodai.historical_freshness import Observation
+from experiments.benchmark_energy_rise import SCENARIOS
+from floodai.riva_costed_feedback import (active_entries,SelectedCalibration,
     CostedFeedbackEnvironment,FEEDBACK_POLICIES)
-from riva_slot_policy import RivaSlotPolicy
-from train_flood_rise import episode
+from floodai.riva_slot_policy import RivaSlotPolicy
+from experiments.train_flood_rise import episode
 
 
 def test_active_entries():
@@ -56,7 +56,7 @@ def test_cost_includes_reports():
     direct=next(i for i in np.flatnonzero(env.mask()) if i<len(env.actions))
     n=len(env.report_plan(direct))
     assert n in (1,2)
-    from riva_radio_environment import RivaRadioEnvironment
+    from floodai.riva_radio_environment import RivaRadioEnvironment
     assert env.action_cost(direct)==pytest.approx(
         RivaRadioEnvironment.action_cost(env,direct)+.10*n)
     before=env.remaining

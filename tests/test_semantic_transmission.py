@@ -1,4 +1,4 @@
-from semantic_transmission import priority_for_message
+from floodai.semantic_transmission import priority_for_message
 
 
 def test_semantic_priority_uses_highest_available_priority():
@@ -25,7 +25,7 @@ def test_empty_or_unavailable_semantics_default_to_low_priority():
     }) == "LOW"
 
 def test_aoi_accumulates_failed_attempt_age_until_successful_delivery():
-    from semantic_transmission import summarize_aoi
+    from floodai.semantic_transmission import summarize_aoi
 
     result = summarize_aoi([
         {"latency_ms": 20.0, "delivered": False},
@@ -39,7 +39,7 @@ def test_aoi_accumulates_failed_attempt_age_until_successful_delivery():
 
 
 def test_aoi_is_unavailable_when_there_are_no_attempts():
-    from semantic_transmission import summarize_aoi
+    from floodai.semantic_transmission import summarize_aoi
 
     assert summarize_aoi([]) == {
         "mean_aoi_ms": None,

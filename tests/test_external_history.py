@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import pytest
-from historical_freshness import Observation
-from historical_queued_rise import external_history
+from floodai.historical_freshness import Observation
+from floodai.historical_queued_rise import external_history
 
 T=datetime(2025,1,1,tzinfo=timezone.utc)
 def series(source,start,unit="m",offset=0):

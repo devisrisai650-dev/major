@@ -1,7 +1,7 @@
 from datetime import datetime,timedelta,timezone
 import numpy as np
-from historical_freshness import Observation
-from historical_queued_rise import HistoricalQueuedRise,split_history
+from floodai.historical_freshness import Observation
+from floodai.historical_queued_rise import HistoricalQueuedRise,split_history
 
 def records():
     t=datetime(2025,1,1,tzinfo=timezone.utc)

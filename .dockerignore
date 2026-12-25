@@ -14,3 +14,8 @@ outputs/*.png
 data/*.sqlite3
 data/*.db
 .venv-1
+work/
+datasets/
+*.sqlite
+*.sqlite3
+*.db

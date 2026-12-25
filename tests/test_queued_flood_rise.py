@@ -1,7 +1,7 @@
 import numpy as np
-from queued_flood_rise import QueuedFloodRise
-from distributional_agent import DistributionalAgent
-from train_flood_rise import episode
+from floodai.queued_flood_rise import QueuedFloodRise
+from floodai.distributional_agent import DistributionalAgent
+from experiments.train_flood_rise import episode
 
 
 def test_empty_queue_wait():
