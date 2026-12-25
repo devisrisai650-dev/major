@@ -1,0 +1,836 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FloodAI | Communication Centre</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1724;
+            --panel: #132535;
+            --card: #102230;
+            --border: #294657;
+            --text: #e7f2f6;
+            --muted: #a9bcc8;
+            --accent: #65c9dc;
+            --teal: #55c99a;
+            --warning: #f2ca7a;
+            --red: #ff8d84;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Inter, "Segoe UI", sans-serif;
+            line-height: 1.6;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        /* HEADER AND NAVIGATION */
+
+        .site-header {
+            max-width: 1400px;
+            margin: auto;
+            padding: 24px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 30px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .brand-mark {
+            width: 43px;
+            height: 43px;
+            display: grid;
+            place-items: center;
+            border-radius: 11px;
+            background: #163b4a;
+            color: var(--accent);
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .header-brand h1 {
+            margin: 0;
+            font-size: 23px;
+            letter-spacing: 0.7px;
+        }
+
+        .header-brand span {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        .main-navigation {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .nav-link {
+            padding: 9px 12px;
+            border-radius: 7px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background: var(--card);
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .nav-link.active {
+            font-weight: 700;
+        }
+
+        .header-actions {
+            flex-shrink: 0;
+        }
+
+        /* BUTTONS */
+
+        button {
+            font: inherit;
+            padding: 10px 18px;
+            border: 1px solid #466173;
+            border-radius: 9px;
+            background: #163b4a;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        button:hover {
+            background: #205466;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .header-actions button {
+            padding: 10px 16px;
+            font-size: 13px;
+        }
+
+        /* MAIN CONTENT */
+
+        main {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 24px;
+        }
+
+        .page-heading {
+            margin-bottom: 26px;
+        }
+
+        .section-label {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+        }
+
+        .page-heading h2 {
+            font-size: 27px;
+            margin: 8px 0;
+        }
+
+        .page-heading p {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        /* PANELS */
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 26px;
+            margin-bottom: 22px;
+            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.12);
+        }
+
+        .panel h2 {
+            font-size: 21px;
+            margin-top: 0;
+        }
+
+        .panel-description {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        /* MESSAGE FORM */
+
+        label {
+            display: block;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 600;
+            margin: 16px 0 7px;
+        }
+
+        input,
+        textarea {
+            display: block;
+            width: 100%;
+            font: inherit;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text);
+            outline: none;
+        }
+
+        input:focus,
+        textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(101, 201, 220, 0.12);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .send-button {
+            width: auto;
+            min-width: 150px;
+            margin-top: 18px;
+            background: #163b4a;
+            border-color: #466173;
+            color: white;
+            font-weight: 600;
+        }
+
+        .send-button:hover {
+            background: #205466;
+        }
+
+        .status {
+            min-height: 22px;
+            color: var(--accent);
+            font-size: 13px;
+            margin-top: 14px;
+        }
+
+        /* CONVERSATION ACTIVITY */
+
+        #messages {
+            display: grid;
+            gap: 15px;
+            margin-top: 22px;
+        }
+
+        .empty-state {
+            padding: 45px 20px;
+            text-align: center;
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            background: var(--card);
+        }
+
+        .empty-state .empty-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .empty-state h3 {
+            font-size: 16px;
+            margin: 0 0 8px;
+        }
+
+        .empty-state p {
+            color: var(--muted);
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .msg {
+            padding: 17px 19px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: var(--card);
+            overflow-wrap: anywhere;
+        }
+
+        .sent {
+            border-left: 4px solid var(--accent);
+            margin-left: 35px;
+        }
+
+        .received {
+            border-left: 4px solid #8eb8ff;
+            margin-right: 35px;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .message-direction {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .received .message-direction {
+            color: #8eb8ff;
+        }
+
+        .message-time {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .message-content {
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        .message-status {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 4px 9px;
+            border-radius: 20px;
+            background: rgba(85, 201, 154, 0.1);
+            color: var(--teal);
+            font-size: 11px;
+        }
+
+        .received .message-status {
+            background: rgba(142, 184, 255, 0.1);
+            color: #8eb8ff;
+        }
+
+        @media(max-width: 600px) {
+            .sent {
+                margin-left: 10px;
+            }
+
+            .received {
+                margin-right: 10px;
+            }
+        }
+
+        /* INFORMATION AND DISCLAIMER */
+
+        .notice {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .privacy-notice {
+            padding: 17px 20px;
+            background: rgba(242, 202, 122, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin: 22px 0;
+        }
+
+        /* RESPONSIVE DESIGN */
+
+        @media(max-width: 950px) {
+            .site-header {
+                flex-wrap: wrap;
+            }
+
+            .main-navigation {
+                order: 3;
+                width: 100%;
+                justify-content: flex-start;
+            }
+        }
+
+        @media(max-width: 600px) {
+            .site-header {
+                padding: 18px;
+                gap: 15px;
+            }
+
+            .header-brand h1 {
+                font-size: 19px;
+            }
+
+            .main-navigation {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                width: 100%;
+            }
+
+            .nav-link {
+                text-align: center;
+                white-space: normal;
+                padding: 8px;
+                font-size: 12px;
+            }
+
+            main {
+                padding: 0 15px;
+                margin-top: 22px;
+            }
+
+            .panel {
+                padding: 19px;
+            }
+
+            .page-heading h2 {
+                font-size: 23px;
+            }
+
+            .send-button {
+                width: 100%;
+            }
+        }
+        /* TWO-COLUMN MESSAGING LAYOUT */
+
+        .messaging-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+            align-items: start;
+        }
+
+        .messaging-left,
+        .messaging-right {
+            min-width: 0;
+        }
+
+        .messaging-right {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .messaging-layout .panel {
+            margin-bottom: 22px;
+        }
+
+        @media(max-width: 800px) {
+            .messaging-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- APPLICATION HEADER -->
+
+    <header class="site-header">
+
+        <div class="header-brand">
+            <div class="brand-mark">≈</div>
+
+            <div>
+                <h1>FloodAI</h1>
+                <span>Communication Centre</span>
+            </div>
+        </div>
+
+        <nav class="main-navigation">
+
+            <a href="/" class="nav-link">Overview</a>
+
+            <a href="/#river-monitoring" class="nav-link">
+                River Monitoring
+            </a>
+
+            <a href="/#official-alerts" class="nav-link">
+                Flood Alerts
+            </a>
+
+            <a href="/messages" class="nav-link active">
+                Messages
+            </a>
+
+            <a href="/research-lab" class="nav-link">
+                Research Lab
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+            <button id="logout" type="button">
+                Sign out
+            </button>
+        </div>
+
+    </header>
+
+    <main>
+
+        <!-- PAGE INTRODUCTION -->
+
+        <div class="page-heading">
+            <small class="section-label">
+                USER CONNECTIVITY
+            </small>
+
+            <h2>Communication Centre</h2>
+
+            <p>
+                Secure direct messaging between registered
+                Flood-RISE users.
+            </p>
+        </div>
+
+        <!-- COMPOSE MESSAGE -->
+
+        <!-- TWO-COLUMN MESSAGING LAYOUT -->
+
+        <div class="messaging-layout">
+
+            <!-- LEFT COLUMN: COMPOSE MESSAGE -->
+
+            <div class="messaging-left">
+
+                <section class="panel">
+
+                    <h2>Compose Message</h2>
+
+                    <p class="panel-description">
+                        Send a message to another registered Flood-RISE
+                        account. Your message will be transmitted through
+                        the application server.
+                    </p>
+
+                    <form id="send-form">
+
+                        <label for="recipient">
+                            Recipient's registered email
+                        </label>
+
+                        <input
+                            id="recipient"
+                            type="email"
+                            maxlength="254"
+                            required
+                            autocomplete="off"
+                            placeholder="Enter recipient email address"
+                        >
+
+                        <label for="body">
+                            Your message
+                        </label>
+
+                        <textarea
+                            id="body"
+                            rows="7"
+                            maxlength="2000"
+                            required
+                            placeholder="Type your message here..."
+                        ></textarea>
+
+                        <button
+                            id="send"
+                            class="send-button"
+                            type="submit"
+                        >
+                            Send Message →
+                        </button>
+
+                    </form>
+
+                    <p
+                        id="status"
+                        class="status"
+                        role="status"
+                        aria-live="polite"
+                    ></p>
+
+                </section>
+
+            </div>
+
+
+            <!-- RIGHT COLUMN: ACTIVITY AND PRIVACY -->
+
+            <div class="messaging-right">
+
+                <!-- CONVERSATION ACTIVITY -->
+
+                <section class="panel">
+
+                    <h2>Conversation Activity</h2>
+
+                    <p class="panel-description">
+                        Track messages sent and received through your
+                        registered Flood-RISE account.
+                    </p>
+
+                    <p class="notice">
+                        Receiver inbox retrieved means the receiver's
+                        application fetched the message, not necessarily
+                        that a person read it.
+                    </p>
+
+                    <div id="messages" aria-live="polite">
+
+                        <div class="empty-state">
+                            <div class="empty-icon">✉</div>
+
+                            <h3>Your conversations will appear here</h3>
+
+                            <p>
+                                Messages you send and receive will be
+                                displayed in this section.
+                            </p>
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- PRIVACY AND SAFETY -->
+
+                <div class="privacy-notice">
+
+                    <strong>Privacy and Safety</strong>
+
+                    <p class="notice">
+                        Messages are access-controlled and stored on
+                        the server, but are not end-to-end encrypted.
+                        Use HTTPS in deployment.
+                    </p>
+
+                    <p class="notice">
+                        Do not rely on Flood-RISE messaging as the sole
+                        channel for urgent warnings. Always follow
+                        official emergency instructions.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <script>
+        const $ = id => document.getElementById(id);
+
+        async function api(url, opts = {}) {
+            const r = await fetch(url, {
+                credentials: "same-origin",
+                ...opts,
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(opts.headers || {})
+                }
+            });
+
+            let d = {};
+
+            try {
+                d = await r.json();
+            } catch {}
+
+            if (!r.ok) {
+                if (r.status === 401) {
+                    location.replace("/login");
+                }
+
+                throw Error(d.detail || "Request failed");
+            }
+
+            return d;
+        }
+
+        function receiptText(m) {
+            return (
+                m.direction === "sent"
+                    ? "You → " + m.recipient_email
+                    : m.sender_email + " → You"
+            ) +
+            " · " +
+            new Date(m.created_at).toLocaleString() +
+            (
+                m.direction === "sent"
+                    ? (
+                        m.read
+                            ? " · Receiver inbox retrieved"
+                            : " · Stored; awaiting receiver"
+                    )
+                    : " · Received"
+            );
+        }
+
+        function addMessage(m) {
+            const root = $("messages");
+
+            const el = document.createElement("article");
+
+            el.className = "msg " + m.direction;
+
+            const meta = document.createElement("div");
+
+            meta.className = "meta";
+            meta.textContent = receiptText(m);
+
+            const body = document.createElement("div");
+
+            body.className = "body";
+            body.textContent = m.message;
+
+            el.append(meta, body);
+
+            el.dataset.id = m.id;
+
+            root.append(el);
+        }
+
+        async function refresh() {
+            try {
+                const d = await api("/api/messages?limit=100");
+
+                const root = $("messages");
+
+                const known = new Map(
+                    [...root.children].map(
+                        e => [e.dataset.id, e]
+                    )
+                );
+
+                for (const m of d.messages) {
+
+                    if (!known.has(m.id)) {
+                        if (
+                            root.children.length === 1 &&
+                            root.textContent === "No messages yet."
+                        ) {
+                            root.replaceChildren();
+                        }
+
+                        addMessage(m);
+                    } else {
+                        known.get(m.id)
+                            .querySelector(".meta")
+                            .textContent = receiptText(m);
+                    }
+                }
+
+                if (!root.children.length) {
+                    root.textContent = "No messages yet.";
+                }
+
+            } catch (e) {
+                $("status").textContent = e.message;
+            }
+        }
+
+        $("send-form").onsubmit = async e => {
+
+            e.preventDefault();
+
+            const b = $("send");
+
+            b.disabled = true;
+
+            $("status").textContent = "Sending…";
+
+            try {
+
+                const d = await api("/api/messages", {
+                    method: "POST",
+
+                    body: JSON.stringify({
+                        recipient_email: $("recipient").value,
+                        message: $("body").value
+                    })
+                });
+
+                $("status").textContent =
+                    "Message stored for " +
+                    d.recipient_email +
+                    " · " +
+                    d.created_at;
+
+                $("body").value = "";
+
+                await refresh();
+
+            } catch (err) {
+
+                $("status").textContent = err.message;
+
+            } finally {
+
+                b.disabled = false;
+
+            }
+        };
+
+        $("logout").onclick = async () => {
+
+            try {
+                await api("/api/auth/logout", {
+                    method: "POST"
+                });
+
+            } finally {
+                location.replace("/login");
+            }
+        };
+
+        refresh();
+
+        setInterval(() => {
+            if (!document.hidden) {
+                refresh();
+            }
+        }, 3000);
+
+    </script>
+
+</body>
+</html>

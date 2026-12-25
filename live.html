@@ -1,0 +1,1134 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FloodAI | Live</title><style>
+:root {
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", sans-serif;
+    background: #0b1724;
+    color: #e7f2f6;
+    --bg: #0b1724;
+    --panel: #132535;
+    --card: #102230;
+    --border: #294657;
+    --text: #e7f2f6;
+    --muted: #a9bcc8;
+    --accent: #65c9dc;
+    --warning: #f2ca7a;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    line-height: 1.6;
+}
+
+header, main {
+    max-width: 1200px;
+    margin: auto;
+    padding: 24px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding-top: 30px;
+    padding-bottom: 30px;
+}
+
+header h1 {
+    font-size: 30px;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+
+h2 {
+    font-size: 21px;
+    margin-bottom: 18px;
+}
+
+h3 {
+    font-size: 17px;
+}
+
+small, .muted {
+    color: var(--muted);
+}
+
+nav {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+button {
+    font: inherit;
+    padding: 10px 18px;
+    border: 1px solid #466173;
+    border-radius: 9px;
+    background: #163b4a;
+    color: white;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+button:hover {
+    background: #205466;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.12);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.metric {
+    padding: 20px;
+    background: var(--card);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 11px;
+}
+
+.metric strong {
+    display: block;
+    font-size: 25px;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    font-size: 1.65rem;
+    color: var(--warning);
+    font-weight: 600;
+    margin: 12px 0 18px;
+}
+
+.notice {
+    border-left: 3px solid var(--warning);
+    padding: 10px 14px;
+    background: rgba(242, 202, 122, 0.05);
+    border-radius: 4px;
+}
+
+#account {
+    color: var(--accent);
+    font-size: 14px;
+}
+
+#warning-state {
+    margin-top: 10px;
+}
+
+#warning-state:empty,
+#warnings:empty {
+    display: none;
+}
+
+#warning-time {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#refresh {
+    margin-left: 5px;
+}
+
+@media (max-width: 700px) {
+    header, main {
+        padding: 16px;
+    }
+
+    header {
+        align-items: flex-start;
+    }
+
+    header h1 {
+        font-size: 25px;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    section {
+        padding: 18px;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+}
+
+/* River monitoring section */
+
+.monitoring-section {
+    padding: 30px;
+}
+
+.monitoring-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-bottom: 26px;
+}
+
+.section-label {
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+.monitoring-header h2 {
+    font-size: 25px;
+    margin: 8px 0;
+}
+
+.river-location {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 4px 0;
+}
+
+.river-source {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 4px 0;
+}
+
+.live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 13px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+}
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #55c99a;
+}
+
+.river-status-panel {
+    padding: 20px;
+    margin-bottom: 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+}
+
+.status-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.river-status-panel .status {
+    margin: 8px 0;
+}
+
+.monitoring-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 22px;
+}
+
+.monitoring-metrics .metric {
+    min-width: 0;
+    padding: 20px;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.monitoring-metrics .metric strong {
+    font-size: 24px;
+    margin-top: 14px;
+}
+
+.observation-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.observation-details div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px;
+    background: var(--card);
+    border-radius: 9px;
+}
+
+.observation-details span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.observation-details strong {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.monitoring-section .notice {
+    margin-bottom: 20px;
+}
+
+.monitoring-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.monitoring-footer a {
+    font-weight: 600;
+}
+
+.refresh-info {
+    font-size: 12px;
+    margin-top: 14px;
+}
+
+@media(max-width: 650px) {
+    .monitoring-section {
+        padding: 18px;
+    }
+
+    .monitoring-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .observation-details {
+        grid-template-columns: 1fr;
+    }
+
+    .monitoring-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+.communication-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.communication-icon {
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* Official flood alerts */
+
+.alerts-section {
+    padding: 28px;
+}
+
+.alerts-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.alerts-header h2 {
+    margin: 7px 0;
+}
+
+.alerts-header p {
+    font-size: 14px;
+    margin: 0;
+}
+
+.alerts-icon {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--warning);
+    font-size: 24px;
+}
+
+.alert-feed-panel {
+    padding: 22px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    margin-bottom: 20px;
+}
+
+.alert-feed-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.alert-feed-heading h3 {
+    margin: 0;
+}
+
+.feed-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    color: var(--accent);
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+}
+
+.feed-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #55c99a;
+}
+
+.alert-feed-panel .status {
+    margin: 12px 0;
+}
+
+#warning-time {
+    font-size: 13px;
+}
+
+#warnings {
+    display: grid;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+#warning-note {
+    margin-top: 15px;
+}
+
+#warning-note:empty {
+    display: none;
+}
+
+.official-source {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    margin-bottom: 20px;
+}
+
+.official-source strong {
+    font-size: 15px;
+}
+
+.official-source p {
+    font-size: 13px;
+    margin: 5px 0 0;
+}
+
+.official-link {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.emergency-disclaimer {
+    padding: 18px;
+    background: rgba(242, 202, 122, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.emergency-disclaimer strong {
+    font-size: 14px;
+}
+
+.emergency-disclaimer p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+.emergency-disclaimer .notice {
+    margin-bottom: 0;
+}
+
+@media(max-width: 650px) {
+    .alerts-section {
+        padding: 18px;
+    }
+
+    .official-source {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Main application navigation */
+
+.site-header {
+    max-width: 1400px;
+    margin: auto;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    border-bottom: 1px solid var(--border);
+}
+
+.header-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.brand-mark {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: #163b4a;
+    color: var(--accent);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.header-brand h1 {
+    margin: 0;
+    font-size: 23px;
+    letter-spacing: 0.7px;
+}
+
+.header-brand span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.main-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.nav-link {
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: 0.2s ease;
+}
+
+.nav-link:hover {
+    background: var(--card);
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.nav-link.active {
+    background: var(--card);
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.header-actions {
+    flex-shrink: 0;
+}
+
+.header-actions button {
+    padding: 10px 16px;
+    font-size: 13px;
+}
+
+@media(max-width: 950px) {
+    .site-header {
+        flex-wrap: wrap;
+    }
+
+    .main-navigation {
+        order: 3;
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+@media(max-width: 550px) {
+    .site-header {
+        padding: 18px;
+        gap: 15px;
+    }
+
+    .header-brand h1 {
+        font-size: 19px;
+    }
+
+    .main-navigation {
+        gap: 4px;
+    }
+
+    .nav-link {
+        padding: 8px;
+        font-size: 12px;
+    }
+}
+@media (max-width: 600px) {
+    .main-navigation {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .nav-link {
+        text-align: center;
+        white-space: normal;
+    }
+
+    .site-header {
+        align-items: center;
+    }
+
+    .header-actions {
+        margin-left: auto;
+    }
+}
+
+/* =====================================
+   FLOODAI RESPONSIVE DESIGN IMPROVEMENTS
+   ===================================== */
+
+/* Prevent horizontal page overflow */
+html,
+body {
+    width: 100%;
+    overflow-x: hidden;
+}
+
+main {
+    width: 100%;
+    min-width: 0;
+}
+
+section {
+    min-width: 0;
+}
+
+/* Tablet and smaller laptop screens */
+@media (max-width: 950px) {
+
+    .site-header {
+        padding: 20px 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .main-navigation {
+        order: 3;
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 6px;
+        scrollbar-width: thin;
+    }
+
+    .nav-link {
+        flex-shrink: 0;
+    }
+
+    .monitoring-section,
+    .alerts-section {
+        padding: 22px;
+    }
+
+}
+
+/* Smaller screens */
+@media (max-width: 850px) {
+
+    .monitoring-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .monitoring-metrics .metric:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .monitoring-header {
+        gap: 14px;
+    }
+
+    .monitoring-header h2 {
+        font-size: 23px;
+    }
+
+}
+
+/* Mobile phones */
+@media (max-width: 600px) {
+
+    header,
+    main {
+        padding: 12px;
+    }
+
+    .site-header {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .header-brand {
+        gap: 9px;
+    }
+
+    .brand-mark {
+        width: 38px;
+        height: 38px;
+        font-size: 25px;
+    }
+
+    .header-brand h1 {
+        font-size: 19px;
+    }
+
+    .header-brand span {
+        font-size: 10px;
+    }
+
+    .header-actions button {
+        padding: 8px 11px;
+        font-size: 12px;
+    }
+
+    .main-navigation {
+        gap: 5px;
+    }
+
+    .nav-link {
+        padding: 9px 11px;
+        font-size: 12px;
+    }
+
+    section,
+    .monitoring-section,
+    .alerts-section {
+        padding: 16px;
+        border-radius: 11px;
+    }
+
+    .monitoring-header h2 {
+        font-size: 21px;
+    }
+
+    .river-location {
+        font-size: 15px;
+    }
+
+    .river-status-panel {
+        padding: 16px;
+    }
+
+    .monitoring-metrics {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .monitoring-metrics .metric:last-child {
+        grid-column: auto;
+    }
+
+    .monitoring-metrics .metric {
+        padding: 16px;
+    }
+
+    .observation-details {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .monitoring-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .monitoring-footer button {
+        width: 100%;
+        margin: 0;
+    }
+
+    .communication-header {
+        gap: 10px;
+    }
+
+    .alerts-header {
+        align-items: flex-start;
+    }
+
+    .alerts-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
+
+    .alert-feed-panel {
+        padding: 15px;
+    }
+
+    .official-source {
+        padding: 15px;
+    }
+
+    .official-link {
+        white-space: normal;
+    }
+
+    .emergency-disclaimer {
+        padding: 14px;
+    }
+
+    .status {
+        font-size: 1.3rem;
+        overflow-wrap: anywhere;
+    }
+
+}
+
+/* Very narrow phones */
+@media (max-width: 380px) {
+
+    .site-header {
+        padding: 11px;
+    }
+
+    .header-brand h1 {
+        font-size: 17px;
+    }
+
+    .header-actions button {
+        padding: 7px 9px;
+    }
+
+    .monitoring-section,
+    .alerts-section {
+        padding: 13px;
+    }
+
+}
+
+</style></head><body>
+
+<header class="site-header">
+
+    <div class="header-brand">
+        <div class="brand-mark">≈</div>
+        <div>
+            <h1>FloodAI</h1>
+            <span>Flood Monitoring & Response System</span>
+        </div>
+    </div>
+
+    <nav class="main-navigation">
+
+        <a href="#overview" class="nav-link active">
+            Overview
+        </a>
+
+        <a href="#river-monitoring" class="nav-link">
+            River Monitoring
+        </a>
+
+        <a href="#official-alerts" class="nav-link">
+            Flood Alerts
+        </a>
+
+        <a href="/messages" class="nav-link">
+            Messages
+        </a>
+
+        <a href="/research-lab" class="nav-link">
+            Research Lab
+        </a>
+
+    </nav>
+
+    <div class="header-actions">
+        <button id="logout" type="button">
+            Sign out
+        </button>
+    </div>
+
+</header>
+
+<main id="overview">
+
+
+<section class="monitoring-section" id="river-monitoring">
+
+    <div class="monitoring-header">
+        <div>
+            <small class="section-label">LIVE OBSERVATION · UNITED STATES</small>
+            <h2>River Monitoring</h2>
+            <p class="river-location">
+                Guadalupe River at Victoria, Texas
+            </p>
+            <p class="river-source">
+                USGS 08176500 · NOAA/NWS VICT2
+            </p>
+        </div>
+        <div class="live-indicator">
+            RIVER STATION · USGS
+        </div>
+    </div>
+
+    <div class="river-status-panel">
+        <div>
+            <span class="status-label">CURRENT RIVER STATUS</span>
+            <div id="status" class="status" role="status">
+                Checking live gauge…
+            </div>
+            <p id="reason"></p>
+        </div>
+    </div>
+
+    <div class="monitoring-metrics">
+
+        <div class="metric">
+            <span class="metric-label">Primary Observation</span>
+            <strong id="primary">—</strong>
+        </div>
+
+        <div class="metric">
+            <span class="metric-label">Secondary Observation</span>
+            <strong id="secondary">—</strong>
+        </div>
+
+        <div class="metric">
+            <span class="metric-label">Observation Age</span>
+            <strong id="age">—</strong>
+        </div>
+
+    </div>
+
+    <div class="observation-details">
+        <div>
+            <span>Observation Time</span>
+            <strong id="observed">—</strong>
+        </div>
+
+        <div>
+            <span>Last Checked</span>
+            <strong id="checked">—</strong>
+        </div>
+    </div>
+
+    <div class="notice" id="notice">
+        Observed river category is not an official warning or all-clear.
+        Follow official local guidance.
+    </div>
+
+    <div class="monitoring-footer">
+        <a href="https://water.noaa.gov/gauges/vict2"
+           target="_blank"
+           rel="noopener noreferrer">
+            View Official NOAA Gauge ↗
+        </a>
+
+        <button id="refresh" type="button">
+            ↻ Refresh Observation
+        </button>
+    </div>
+
+    <p class="muted refresh-info">
+        Data refreshes automatically every 60 seconds.
+        No synthetic or historical fallback.
+    </p>
+
+</section>
+
+
+<section class="communication-section" id="communication">
+
+    <div class="communication-header">
+        <div>
+            <small class="section-label">USER CONNECTIVITY</small>
+            <h2>Communication Centre</h2>
+            <p class="muted">
+                Secure messaging between registered Flood-RISE users.
+            </p>
+        </div>
+
+        <div class="communication-icon">✉</div>
+    </div>
+
+    <div class="communication-content">
+
+        <div class="communication-info">
+            <h3>Registered-user messaging</h3>
+
+            <p>
+                Send messages to other registered accounts and
+                receive responses directly through the application.
+            </p>
+
+            <p class="communication-note">
+                Messages are transmitted through the application
+                server, not through a simulated radio connection.
+            </p>
+
+            <p id="account"></p>
+        </div>
+
+        <div class="communication-action">
+            <a href="/messages" class="communication-button">
+                Open Messaging
+                <span>→</span>
+            </a>
+        </div>
+
+    </div>
+
+</section>
+
+<section class="alerts-section" id="official-alerts">
+
+    <div class="alerts-header">
+        <div>
+            <small class="section-label">OFFICIAL WEATHER INFORMATION</small>
+            <h2>Flood Alerts & Warnings</h2>
+            <p class="muted">
+                Official flood notices from the National Weather Service.
+            </p>
+        </div>
+
+        <div class="alerts-icon">⚠</div>
+    </div>
+
+    <div class="alert-feed-panel">
+
+        <div class="alert-feed-heading">
+            <h3>Official Alert Feed</h3>
+            <span class="feed-indicator">
+                <span class="feed-dot"></span>
+                LIVE FEED
+            </span>
+        </div>
+
+        <div id="warning-state" class="status" role="status">
+            Checking official feed…
+        </div>
+
+        <p id="warning-time" class="muted"></p>
+
+        <div id="warnings"></div>
+
+        <p id="warning-note" class="notice"></p>
+
+    </div>
+
+    <div class="official-source">
+        <div>
+            <strong>Official information source</strong>
+            <p class="muted">
+                Refer to the National Weather Service for verified
+                weather alerts and warnings.
+            </p>
+        </div>
+
+        <a href="https://www.weather.gov/"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="official-link">
+            Visit Weather Service ↗
+        </a>
+    </div>
+
+    <div class="emergency-disclaimer">
+        <strong>Emergency communication notice</strong>
+        <p>
+            Automatic email forwarding is optional and limited to
+            the explicitly configured recipient. Administrators
+            can test SMTP separately.
+        </p>
+        <p class="notice">
+            Never rely on this prototype as your only emergency
+            communication channel.
+        </p>
+    </div>
+
+</section>
+</main><script>
+const el=id=>document.getElementById(id);
+const put=(id,v)=>{el(id).textContent=v};
+let busy=false;
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",cache:"no-store",...options});if(r.status===401){location.replace("/login");throw Error("Sign in required")}if(!r.ok)throw Error("Request failed: "+r.status);return r.json()}
+function reading(v,u){return typeof v==="number"?v+" "+(u||""):"Unavailable"}
+async function refresh(){if(busy)return;busy=true;el("refresh").disabled=true;try{const d=await api("/api/live/gauge");put("status",d.label);put("reason",d.reason);put("primary",reading(d.primary,d.primary_unit));put("secondary",reading(d.secondary,d.secondary_unit));put("age",d.age_minutes==null?"Unavailable":Math.max(0,d.age_minutes).toFixed(1)+" min");put("observed",d.observed_at||"Unavailable");put("checked",d.checked_at);put("notice",d.notice)}catch(e){put("status","Live source unavailable");put("reason",e.message);for(const id of ["primary","secondary","age","observed"])put(id,"Unavailable");put("checked",new Date().toISOString())}finally{busy=false;el("refresh").disabled=false}}
+async function warnings(){try{const d=await api("/api/live/warnings");put("warning-state",d.status==="ACTIVE"?(d.alerts.some(a=>a.event.endsWith("Warning"))?"Active official flood warning":"Active watch or advisory"):d.status==="NONE_REPORTED"?"No active flood alerts reported":"Warning feed unavailable");put("warning-time","Last checked: "+d.checked_at);put("warning-note",d.notice);el("warnings").replaceChildren();for(const a of d.alerts){const block=document.createElement("div"),heading=document.createElement("h3"),p=document.createElement("p"),details=document.createElement("details"),summary=document.createElement("summary"),body=document.createElement("p");heading.textContent=a.headline;p.textContent=a.area+" | Ends: "+a.ends;summary.textContent="Official notice details";body.textContent=a.description+" "+a.instruction;body.style.whiteSpace="pre-wrap";details.append(summary,body);block.append(heading,p,details);el("warnings").append(block)}}catch(e){put("warning-state","Warning feed unavailable");put("warning-time","Last checked: "+new Date().toISOString());put("warning-note","Check official sources directly.");el("warnings").replaceChildren()}}
+el("refresh").onclick=()=>{refresh();warnings()};el("logout").onclick=async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.replace("/login")}};
+(async()=>{try{const d=await api("/api/auth/me");put("account","Signed in as "+d.user.email);await Promise.all([refresh(),warnings()]);setInterval(refresh,60000);setInterval(warnings,300000)}catch(e){put("account",e.message)}})();
+</script></body></html>

@@ -1,0 +1,1162 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodAI | Research Laboratory</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #0a1722;
+    --panel: #14283a;
+    --panel-light: #192f42;
+    --line: #304b5d;
+    --text: #edf5fa;
+    --muted: #a2b6c6;
+    --teal: #62cbd1;
+    --amber: #ffd071;
+    --red: #ff8d84;
+    --blue: #8eb8ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background:
+        radial-gradient(ellipse at 75% -10%, #1c394a 0, transparent 42%),
+        var(--bg);
+    color: var(--text);
+    font: 14px/1.6 "Segoe UI", system-ui, sans-serif;
+}
+
+a {
+    color: var(--teal);
+    text-decoration: none;
+}
+
+a:hover {
+    color: #a1f0ee;
+}
+
+.site-header {
+    min-height: 84px;
+    padding: 14px 4%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(9, 22, 33, 0.95);
+}
+
+.header-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.brand-mark {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: #173d4c;
+    color: var(--teal);
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.header-brand h1 {
+    font-size: 21px;
+    margin: 0;
+    letter-spacing: 0.3px;
+}
+
+.header-brand span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.main-navigation {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.nav-link {
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    transition: 0.2s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    background: #172e40;
+    color: var(--teal);
+}
+
+.nav-link.active {
+    font-weight: 700;
+}
+
+.header-actions button {
+    width: auto;
+    margin: 0;
+}
+
+main {
+    width: min(1200px, 92%);
+    margin: 32px auto 55px;
+}
+
+.page-heading {
+    margin-bottom: 25px;
+}
+
+.eyebrow {
+    color: var(--teal);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+}
+
+.page-heading h2 {
+    font-size: 27px;
+    margin: 6px 0;
+}
+
+.page-heading p {
+    color: var(--muted);
+    margin: 0;
+}
+
+.banner {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    background: #292719;
+    border: 1px solid #78653a;
+    border-left: 4px solid var(--amber);
+    color: #ffe4a9;
+    padding: 17px;
+    border-radius: 10px;
+    margin-bottom: 23px;
+}
+
+.banner-icon {
+    font-size: 20px;
+}
+
+.banner strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.banner p {
+    color: #d8c9a5;
+    margin: 0;
+    font-size: 12px;
+}
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 23px;
+    margin-bottom: 20px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.12);
+}
+
+.panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.panel-heading h3 {
+    font-size: 17px;
+    margin: 3px 0 0;
+}
+
+.section-number {
+    color: var(--teal);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.section-description {
+    color: var(--muted);
+    font-size: 12px;
+    margin: -8px 0 18px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    margin: 12px 0 6px;
+}
+
+input,
+select,
+button {
+    font: inherit;
+    border-radius: 8px;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 11px;
+    color: var(--text);
+    background: #0c1d2b;
+    border: 1px solid var(--line);
+    outline: none;
+}
+
+input:focus,
+select:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(98,203,209,0.12);
+}
+
+button {
+    border: 1px solid var(--teal);
+    background: #17434d;
+    color: var(--text);
+    font-weight: 700;
+    padding: 11px 15px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover:not(:disabled) {
+    background: #205b64;
+    transform: translateY(-1px);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.primary-button {
+    width: 100%;
+    margin-top: 19px;
+}
+
+.secondary-button {
+    width: 100%;
+    margin-top: 14px;
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.status {
+    display: inline-block;
+    border: 1px solid #80663b;
+    color: var(--amber);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+}
+
+.timeline {
+    max-height: 390px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    margin-top: 14px;
+    background: #0d1e2c;
+}
+
+.step {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+}
+
+.step:last-child {
+    border-bottom: none;
+}
+
+.step span {
+    font-size: 11px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.step button {
+    width: auto;
+    flex-shrink: 0;
+    padding: 6px 11px;
+    margin: 0;
+    font-size: 11px;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.actions button {
+    flex: 1;
+    min-width: 180px;
+}
+
+.error {
+    color: var(--red);
+    min-height: 20px;
+    font-size: 12px;
+    margin-top: 12px;
+}
+
+.metricgrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.metric {
+    background: #0c1e2c;
+    border: 1px solid rgba(48,75,93,0.55);
+    padding: 16px;
+    border-radius: 9px;
+    min-width: 0;
+}
+
+.metric small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 8px;
+}
+
+.metric b {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.metric-value {
+    color: var(--teal);
+}
+
+.compare-section {
+    margin-top: 5px;
+}
+
+.output {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #091824;
+    border: 1px solid var(--line);
+    padding: 15px;
+    border-radius: 9px;
+    font: 12px/1.6 ui-monospace, monospace;
+    max-height: 420px;
+    overflow: auto;
+    color: #b8d5e5;
+}
+
+.output-heading {
+    margin-top: 23px;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.architecture-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.architecture-grid .metric {
+    min-height: 100px;
+}
+
+.disclaimer {
+    padding: 12px;
+    background: #1b3040;
+    border-left: 3px solid var(--amber);
+    border-radius: 6px;
+    margin-top: 18px;
+}
+
+.footer {
+    border-top: 1px solid var(--line);
+    padding: 20px 0;
+    margin-top: 35px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+@media(max-width: 850px) {
+    .site-header {
+        flex-wrap: wrap;
+    }
+
+    .main-navigation {
+        order: 3;
+        width: 100%;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media(max-width: 600px) {
+    main {
+        width: 94%;
+        margin-top: 20px;
+    }
+
+    .site-header {
+        padding: 14px 3%;
+        gap: 12px;
+    }
+
+    .main-navigation {
+        gap: 3px;
+    }
+
+    .nav-link {
+        padding: 8px;
+        font-size: 11px;
+    }
+
+    .panel {
+        padding: 16px;
+    }
+
+    .fields {
+        grid-template-columns: 1fr;
+    }
+
+    .metricgrid,
+    .architecture-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .page-heading h2 {
+        font-size: 23px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header class="site-header">
+
+    <div class="header-brand">
+        <div class="brand-mark">≈</div>
+        <div>
+            <h1>FloodAI</h1>
+            <span>Research & Simulation Laboratory</span>
+        </div>
+    </div>
+
+    <nav class="main-navigation">
+        <a href="/dashboard" class="nav-link">Overview</a>
+        <a href="/dashboard#river-monitoring" class="nav-link">River Monitoring</a>
+        <a href="/dashboard#official-alerts" class="nav-link">Flood Alerts</a>
+        <a href="/messages" class="nav-link">Messages</a>
+        <a href="/research-lab" class="nav-link active">Research Lab</a>
+    </nav>
+
+    <div class="header-actions">
+        <button id="logout" type="button">Sign out</button>
+    </div>
+
+</header>
+
+<main>
+
+    <div class="page-heading">
+        <div class="eyebrow">Research & Development</div>
+        <h2>Research & Simulation Laboratory</h2>
+        <p>
+            Explore flood scenarios, evaluate communication performance,
+            and analyse intelligent orchestration results.
+        </p>
+    </div>
+
+    <div class="banner">
+        <div class="banner-icon">⚠</div>
+        <div>
+            <strong>Simulation / Research Mode Only</strong>
+            <p>
+                Rainfall and water levels in this laboratory are synthetic.
+                Radio/RIS results are software simulations. This page never
+                creates a real flood warning or an all-clear. The operational
+                assessment remains NOT_ASSESSED until official evidence gates
+                are met.
+            </p>
+        </div>
+    </div>
+
+    <!-- SCENARIO CONFIGURATION AND TIMELINE -->
+
+    <div class="grid">
+
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <div class="section-number">01 · CONFIGURATION</div>
+                    <h3>Configure Scenario</h3>
+                </div>
+                <span class="status">SETUP</span>
+            </div>
+
+            <p class="section-description">
+                Define environmental conditions and communication parameters
+                for a controlled simulation.
+            </p>
+
+            <label for="region">Region</label>
+            <select id="region"></select>
+
+            <label for="scenario">Scenario Profile</label>
+            <select id="scenario"></select>
+
+            <div class="fields">
+
+                <div>
+                    <label for="rain">Rainfall (mm/hour)</label>
+                    <input id="rain" type="number"
+                        min="0" max="300" step="1" value="80">
+                </div>
+
+                <div>
+                    <label for="rise">Water-Level Rise (m/hour)</label>
+                    <input id="rise" type="number"
+                        min="0" max="1" step="0.01" value="0.25">
+                </div>
+
+                <div>
+                    <label for="condition">Communication Condition</label>
+                    <select id="condition"></select>
+                </div>
+
+                <div>
+                    <label for="playback">Playback Mode</label>
+                    <select id="playback"></select>
+                </div>
+
+                <div>
+                    <label for="steps">Time Steps (2–168)</label>
+                    <input id="steps" type="number"
+                        min="2" max="168" value="24">
+                </div>
+
+                <div>
+                    <label for="seed">Random Seed</label>
+                    <input id="seed" type="number" value="2026">
+                </div>
+
+            </div>
+
+            <button id="generate" class="primary-button">
+                Generate Deterministic Scenario →
+            </button>
+
+            <p class="muted">
+                Same configuration and random seed produce a repeatable
+                synthetic series.
+            </p>
+
+        </section>
+
+        <!-- TIMELINE -->
+
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <div class="section-number">02 · PROGRESSION</div>
+                    <h3>Simulation Timeline</h3>
+                </div>
+                <span class="status">TIMELINE</span>
+            </div>
+
+            <p class="section-description">
+                Review generated time steps and select an individual step
+                for communication-model evaluation.
+            </p>
+
+            <p id="timeline-note">
+                Generate a scenario to view its synthetic time series.
+            </p>
+
+            <div id="timeline" class="timeline"></div>
+
+            <div class="actions">
+                <button id="run" disabled>
+                    Run Selected Step →
+                </button>
+            </div>
+
+            <p id="error" class="error" role="status"></p>
+
+        </section>
+
+    </div>
+
+    <!-- FLOOD VS NO-FLOOD COMPARISON -->
+
+    <section class="panel compare-section">
+
+        <div class="panel-heading">
+            <div>
+                <div class="section-number">03 · PERFORMANCE ANALYSIS</div>
+                <h3>Flood vs No-Flood Comparison</h3>
+            </div>
+            <span class="status">COMPARISON</span>
+        </div>
+
+        <p class="section-description">
+            Evaluate paired synthetic baseline and severe-flood scenarios
+            using the same region, time steps and random seed.
+        </p>
+
+        <p class="muted">
+            Environmental and channel indicators are compared here.
+            Radio throughput and latency are reported only by a successful
+            communication simulation.
+        </p>
+
+        <button id="compare" class="secondary-button">
+            Compare Flood vs No-Flood →
+        </button>
+
+        <div id="compare-error" class="error" role="status"></div>
+
+        <div id="compare-metrics" class="metricgrid"></div>
+
+        <h4 class="output-heading">Comparison Reproducibility Record</h4>
+
+        <pre id="compare-raw" class="output">No comparison run yet.</pre>
+
+    </section>
+
+    <!-- ARCHITECTURE OUTPUT -->
+
+    <section class="panel">
+
+        <div class="panel-heading">
+            <div>
+                <div class="section-number">04 · SYSTEM PERFORMANCE</div>
+                <h3>Architecture Output</h3>
+            </div>
+            <span class="status">SYSTEM METRICS</span>
+        </div>
+
+        <p class="section-description">
+            Review the communication model, flood assessment and
+            orchestrator decisions generated by the simulation.
+        </p>
+
+        <div class="architecture-grid">
+
+            <div class="metric">
+                <small>Flood Assessment</small>
+                <b id="assessment" class="metric-value">NOT_ASSESSED</b>
+            </div>
+
+            <div class="metric">
+                <small>Semantic Packet Delivered</small>
+                <b id="delivered">—</b>
+            </div>
+
+            <div class="metric">
+                <small>Communication Attempts</small>
+                <b id="attempts">—</b>
+            </div>
+
+            <div class="metric">
+                <small>Mean Latency</small>
+                <b id="latency">—</b>
+            </div>
+
+            <div class="metric">
+                <small>Mean Throughput</small>
+                <b id="throughput">—</b>
+            </div>
+
+            <div class="metric">
+                <small>Orchestrator Policy</small>
+                <b id="policy">—</b>
+            </div>
+
+        </div>
+
+        <p id="disclaimer" class="muted disclaimer">
+            Official flood risk is not evaluated in this simulation lab.
+        </p>
+
+        <h4 class="output-heading">Raw Reproducibility Record</h4>
+
+        <pre id="raw" class="output">No run yet.</pre>
+
+    </section>
+
+    <footer class="footer">
+        FloodAI · Flood Monitoring & Intelligent Communication System
+        <br>
+        Research and simulation environment · Not an emergency warning service
+    </footer>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let scenarioData = null;
+let selectedIndex = 0;
+let options = null;
+
+async function request(url, body) {
+
+    const r = await fetch(url, {
+        method: body ? "POST" : "GET",
+        headers: body
+            ? {"Content-Type": "application/json"}
+            : {},
+        credentials: "same-origin",
+        body: body ? JSON.stringify(body) : undefined
+    });
+
+    let data = {};
+
+    try {
+        data = await r.json();
+    } catch {}
+
+    if (r.status === 401 || r.status === 403) {
+        location.assign("/login");
+        throw Error(
+            "Your session expired or you do not have access. Please sign in again."
+        );
+    }
+
+    if (!r.ok) {
+        const detail = data.detail;
+
+        throw Error(
+            typeof detail === "string"
+                ? detail
+                : (detail
+                    ? JSON.stringify(detail)
+                    : "Request failed (HTTP " + r.status + ")")
+        );
+    }
+
+    return data;
+}
+
+function fill(id, values, selected) {
+
+    $(id).replaceChildren(
+        ...values.map(v => {
+            const o = document.createElement("option");
+            o.value = v;
+            o.textContent = v.replaceAll("_", " ");
+            return o;
+        })
+    );
+
+    if (selected !== undefined) {
+        $(id).value = selected;
+    }
+}
+
+function config() {
+
+    return {
+        region_id: $("region").value,
+        scenario: $("scenario").value,
+        rainfall_mm_h: Number($("rain").value),
+        water_level_rise_m_h: Number($("rise").value),
+        communication_condition: $("condition").value,
+        playback: $("playback").value,
+        steps: Number($("steps").value),
+        seed: Number($("seed").value),
+        start_time: new Date().toISOString()
+    };
+}
+
+function showError(msg) {
+
+    $("error").textContent = msg || "";
+    $("error").setAttribute("role", "alert");
+}
+
+function renderTimeline() {
+
+    const el = $("timeline");
+
+    el.replaceChildren();
+
+    scenarioData.time_series.forEach((s, i) => {
+
+        const row = document.createElement("div");
+        row.className = "step";
+
+        const label = document.createElement("span");
+
+        label.textContent =
+            "#" + i +
+            " · " + s.timestamp +
+            " · rain " + Number(s.rainfall_mm_h).toFixed(1) +
+            " mm/h · water " + Number(s.water_level_m).toFixed(2) +
+            " m · " + s.scenario_phase;
+
+        const b = document.createElement("button");
+
+        b.textContent = i === selectedIndex
+            ? "Selected"
+            : "Select";
+
+        b.onclick = () => {
+            selectedIndex = i;
+            renderTimeline();
+        };
+
+        row.append(label, b);
+        el.append(row);
+
+    });
+
+    $("timeline-note").textContent =
+        scenarioData.time_series.length +
+        " synthetic time steps · selected index " +
+        selectedIndex;
+
+    $("run").disabled = false;
+}
+
+async function generate() {
+
+    showError("");
+
+    $("generate").disabled = true;
+    $("run").disabled = true;
+
+    try {
+
+        scenarioData = await request(
+            "/api/scenarios/generate",
+            config()
+        );
+
+        selectedIndex = 0;
+
+        renderTimeline();
+
+        $("raw").textContent = JSON.stringify({
+            region: scenarioData.region,
+            provenance: scenarioData.provenance,
+            first_step: scenarioData.time_series[0],
+            last_step: scenarioData.time_series.at(-1)
+        }, null, 2);
+
+        $("assessment").textContent = "NOT_ASSESSED";
+
+        $("disclaimer").textContent =
+            "Generated synthetic scenario only. This is not a flood warning or an all-clear.";
+
+    } catch (e) {
+
+        showError(e.message);
+
+    } finally {
+
+        $("generate").disabled = false;
+
+    }
+}
+
+async function runStep() {
+
+    if (!scenarioData) return;
+
+    showError("");
+
+    $("run").disabled = true;
+
+    try {
+
+        const c = config();
+
+        const out = await request(
+            "/api/scenarios/run",
+            {
+                ...c,
+                step_index: selectedIndex,
+                communication_attempts: 5,
+                learn: false
+            }
+        );
+
+        const comm = out.communication || {};
+
+        const attempts = Array.isArray(comm.attempts)
+            ? comm.attempts
+            : [];
+
+        const commUnavailable =
+            out.communication_status === "unavailable" ||
+            Boolean(comm.error);
+
+        $("assessment").textContent =
+            out.flood_assessment?.status || "NOT_ASSESSED";
+
+        const delivered =
+            Boolean(comm.critical_delivered) ||
+            attempts.some(a => a.delivered === true);
+
+        $("delivered").textContent = commUnavailable
+            ? "Unavailable (model issue)"
+            : (
+                delivered
+                    ? "YES (simulated)"
+                    : (
+                        attempts.length
+                            ? "NO (simulated)"
+                            : "No attempts returned"
+                    )
+            );
+
+        $("attempts").textContent = commUnavailable
+            ? "Unavailable"
+            : attempts.length;
+
+        $("latency").textContent =
+            comm.mean_latency_ms == null
+                ? "Unavailable"
+                : Number(comm.mean_latency_ms).toFixed(2) + " ms";
+
+        $("throughput").textContent =
+            comm.mean_throughput_mbps == null
+                ? "Unavailable"
+                : Number(comm.mean_throughput_mbps).toFixed(3) + " Mbps";
+
+        $("policy").textContent =
+            out.orchestrator?.policy || "Unavailable";
+
+        $("disclaimer").textContent =
+            out.disclaimer || "Simulation only.";
+
+        if (commUnavailable) {
+
+            showError(
+                "Architecture output is ready. Communication metrics are unavailable: " +
+                (
+                    comm.error ||
+                    out.architecture_output?.reason ||
+                    "model issue"
+                )
+            );
+
+        }
+
+        $("raw").textContent = JSON.stringify(out, null, 2);
+
+    } catch (e) {
+
+        showError(e.message);
+
+    } finally {
+
+        $("run").disabled = false;
+
+    }
+}
+
+async function compareScenarios() {
+
+    const button = $("compare");
+
+    button.disabled = true;
+
+    $("compare-error").textContent = "";
+    $("compare-metrics").replaceChildren();
+
+    try {
+
+        const out = await request(
+            "/api/scenarios/compare",
+            config()
+        );
+
+        const metrics = [
+            ["Mean rainfall (mm/h)", "mean_rainfall_mm_h"],
+            ["Peak rainfall (mm/h)", "peak_rainfall_mm_h"],
+            ["Mean water level (m)", "mean_water_level_m"],
+            ["Peak water level (m)", "peak_water_level_m"],
+            ["Mean flow velocity (m/s)", "mean_flow_velocity_m_s"],
+            ["Mean debris density", "mean_debris_density"],
+            ["Mean LOS obstruction", "mean_los_obstruction"],
+            ["Node availability (%)", "node_availability_pct"]
+        ];
+
+        for (const [label, key] of metrics) {
+
+            const item = out.comparison[key];
+
+            const card = document.createElement("div");
+            card.className = "metric";
+
+            const small = document.createElement("small");
+            small.textContent = label;
+
+            const b = document.createElement("b");
+            b.textContent =
+                String(item.baseline) +
+                " → " +
+                String(item.flood);
+
+            const delta = document.createElement("div");
+            delta.className = "muted";
+
+            delta.textContent =
+                "Change: " +
+                (item.absolute_change > 0 ? "+" : "") +
+                item.absolute_change +
+                (
+                    item.percent_change === null
+                        ? ""
+                        : " (" +
+                            (item.percent_change > 0 ? "+" : "") +
+                            item.percent_change +
+                            "%)"
+                );
+
+            card.append(small, b, delta);
+
+            $("compare-metrics").append(card);
+
+        }
+
+        $("compare-raw").textContent =
+            JSON.stringify(out, null, 2);
+
+    } catch (e) {
+
+        $("compare-error").textContent = e.message;
+
+    } finally {
+
+        button.disabled = false;
+
+    }
+}
+
+async function init() {
+
+    try {
+
+        options = await request("/api/scenarios/options");
+
+        fill(
+            "region",
+            options.regions.map(r => r.id)
+        );
+
+        for (const o of $("region").options) {
+
+            const r = options.regions.find(
+                x => x.id === o.value
+            );
+
+            o.textContent = r.name + " (" + r.river + ")";
+
+        }
+
+        fill("scenario", options.scenarios, "severe");
+
+        fill(
+            "condition",
+            options.communication_conditions,
+            "partial"
+        );
+
+        fill(
+            "playback",
+            options.playback_modes,
+            "normal"
+        );
+
+        $("generate").onclick = generate;
+        $("run").onclick = runStep;
+        $("compare").onclick = compareScenarios;
+
+        await generate();
+
+    } catch (e) {
+
+        showError(
+            "Could not initialize research lab: " + e.message
+        );
+
+    }
+}
+
+$("logout").onclick = async () => {
+
+    try {
+        await request("/api/auth/logout", {});
+    } catch (e) {
+        console.error(e);
+    } finally {
+        location.replace("/login");
+    }
+
+};
+
+init();
+
+</script>
+
+</body>
+</html>
